@@ -34,7 +34,7 @@ The immediate goal is a usable midterm prototype for a two-member student DSP pr
 
 The labels describe milestones, not marks or a percentage of implementation effort.
 
-**21 December status.** The midterm software and demo preparation are complete, and the real-recording pilot is deferred. F1 of the final phase adds the second rate estimator and signal quality. See the [current progress and handoff](06_PROGRESS_AND_HANDOFF.md) and the [midterm audit](14_M5_AUDIT.md).
+**22 December status.** The app, F5 software audit, report draft, and demo handoff are ready. Real-recording results and individual contributions are pending. See the [current progress and handoff](06_PROGRESS_AND_HANDOFF.md), [final audit](17_FINAL_AUDIT.md), and [midterm audit](14_M5_AUDIT.md).
 
 ## Two implementation sessions
 

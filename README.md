@@ -2,7 +2,7 @@
 
 An audio digital signal processing (DSP) web application for contactless respiration-rate estimation from recorded breathing sounds using Python, Streamlit, NumPy, SciPy, Matplotlib and SoundFile.
 
-**Current stage.** F4 adds an interactive Synthetic tab. The F3 Evaluation tab is ready for original-WAV comparisons and the controlled noise sweep when the real recordings and manual counts arrive.
+**Current stage.** The F5 software audit, report draft, and demo handoff are ready. The real-recording comparison and error-versus-SNR results still need the original WAVs and manual references. [Final audit](docs/17_FINAL_AUDIT.md)
 
 ## Features
 
@@ -105,7 +105,7 @@ cd breathwave
 
 ## Run locally
 
-1. Install Python 3.11 or 3.12.
+1. Use Python 3.12. Check `python --version` before creating the environment. If it selects a different version, use the Python 3.12 executable in the first command. The final audit was run on Python 3.12.10.
 2. Create and populate a virtual environment from the repository root (PowerShell example):
 
 ```powershell
@@ -166,7 +166,10 @@ Run the automated test suite and dependency integrity check from the repository 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe tools/final_audit.py --verify docs/final-audit
 ```
+
+The replay command regenerates the engineering run from its saved manifest and checks the trial CSV, summary CSV, and report tables. For the handoff, see the [report draft](docs/15_FINAL_REPORT_DRAFT.md), [final demo and viva notes](docs/16_FINAL_DEMO.md), and [generated-audio verification tables](docs/final-audit/engineering-tables.md).
 
 Automated coverage across [tests/](tests/) includes:
 

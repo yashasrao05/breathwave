@@ -37,22 +37,24 @@ def snr_figure(summary):
     """Separate original recordings from the numeric added-SNR axis."""
     noisy = [row for row in summary if row["condition"] == "added_white_noise"]
     figure, (error_axis, coverage_axis) = plt.subplots(2, 1, figsize=(8, 5.2), sharex=True, layout="constrained")
-    has_errors = any(row["mae_bpm"] is not None for row in noisy)
-    for method, color in zip(METHOD_LABELS, ("#0f766e", "#b45309")):
+    errors = [row["mae_bpm"] for row in noisy if row["mae_bpm"] is not None]
+    styles = {"peak": {"color": "#0f766e", "marker": "o", "markerfacecolor": "none", "markersize": 8},
+              "acf": {"color": "#b45309", "marker": "x", "linestyle": "--", "markersize": 5}}
+    for method, label in METHOD_LABELS.items():
         ordered = sorted((row for row in noisy if row["method"] == method), key=lambda row: row["target_added_snr_db"])
         snrs = [row["target_added_snr_db"] for row in ordered]
-        if has_errors:
+        if errors:
             error_axis.plot(snrs, [np.nan if row["mae_bpm"] is None else row["mae_bpm"] for row in ordered],
-                            color=color, marker="o", label=METHOD_LABELS[method])
+                            label=label, **styles[method])
         coverage_axis.plot(snrs, [100 * row["coverage"] for row in ordered],
-                           color=color, marker="o", label=METHOD_LABELS[method])
+                           label=label, **styles[method])
 
-    if not has_errors:
+    if not errors:
         error_axis.text(0.5, 0.5, "No paired reference and estimate for MAE", ha="center", va="center",
                         transform=error_axis.transAxes)
         error_axis.set_yticks([])
     else:
-        error_axis.set_ylim(bottom=0)
+        error_axis.set_ylim(0, max(1, 1.15 * max(errors)))
     error_axis.set_ylabel("Mean absolute error (BPM)")
     coverage_axis.set(xlabel="Added white-noise SNR (dB)", ylabel="Valid estimates (%)", ylim=(-5, 105),
                       xticks=sorted({row["target_added_snr_db"] for row in noisy}))

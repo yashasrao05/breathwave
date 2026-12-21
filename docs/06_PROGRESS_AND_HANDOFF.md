@@ -6,18 +6,18 @@ Use this file as the state record between chats. Update it after each implementa
 
 | Field | State |
 | --- | --- |
-| Last updated | 21 December 2026 |
+| Last updated | 22 December 2026 |
 | Active milestone | Final project |
-| Active stage | F4 Synthetic tab implemented and verified. Real clips, manual counts, and real-data results are deferred. |
+| Active stage | F5 software audit and handoff complete for the agreed scope. Real-recording evaluation and contribution evidence are pending. |
 | Documentation pack | Created |
 | Application code | Original audio analysis and saving, both rate estimators, a real Evaluation tab, and a separate Synthetic tab with known rates and seeded noise. |
-| Real recordings | None found in the project on 21 December 2026 |
+| Real recordings | No real clips or populated inventory rows at F5. |
 | Manual labels | Working recording and annotation CSVs contain headers only. The label protocol is frozen with `f2-baseline-v1`. |
-| GUI verification | Clean and noisy synthetic examples ran in the browser. The player loaded the generated WAV and all four plots rendered. The real Evaluation tab was checked with its empty inventory during F3. Physical microphone capture and audible playback pending. |
-| Verification | F4: 51 tests passed in 64.794 s. Known rates and the double-burst case were checked, and identical settings reproduce the same WAV with the requested SNR. |
+| GUI verification | F5 browser audit checked a generated WAV, a silence error, and all three tabs. Physical microphone capture and audible playback are pending. |
+| Verification | Fresh Python 3.12.10 install and launch passed. All 51 tests passed in 31.722 s. Both environments replayed 64 trial rows, 12 summary rows, and the generated-audio tables. |
 | Experimental results | Engineering sanity checks only; real-recording evaluation pending |
-| Next action | F5 audit and final handoff. Add the real WAVs and manual references later, then run Evaluation and retain its four downloads. |
-| Final-project phase | F1–F4 software complete. Real F3 evaluation and F5 pending. |
+| Next action | Add the real WAVs and manual references, run Evaluation, and finish the real-results and contributions sections of the report. See docs/17_FINAL_AUDIT.md. |
+| Final-project phase | F1–F5 software and handoff are ready. Full acceptance awaits real-data evaluation, device checks, and contribution evidence. |
 
 ## Stage tracker
 
@@ -33,7 +33,7 @@ Use this file as the state record between chats. Update it after each implementa
 | F2 | Labels, metrics, frozen protocol | Implemented and verified with test fixtures | CSV validation, both rate scores, peak-event metrics, and baseline `f2-baseline-v1` |
 | F3 | Method comparison and SNR study | Implemented and verified on test fixtures. Real-data study pending. | 48 tests pass, browser tab verified, deterministic SNR trials and exports checked |
 | F4 | Optional synthetic mode | Implemented and verified | Separate tab with known rates, noise, double-burst example, four plots, and WAV download |
-| F5 | Final audit and report | Not started | |
+| F5 | Final audit and report | Software audit and handoff complete. Real results deferred. | Clean-environment launch, 51 tests, deterministic replay, report draft, demo notes and final audit |
 
 ## Context audit on 24 November 2026
 
@@ -174,6 +174,14 @@ Real recordings and manual counts are deferred as requested. The midterm referen
 - For full 60-second clean single-burst test clips at 12, 18, and 24 BPM, both methods returned 12.00, 17.91, and 24.00 BPM. The clean double-burst 12 BPM clip returned 24.00 BPM from both methods and High quality. A 45-second single-burst example at 18 BPM and −5 dB also returned 17.91 BPM from both methods. These are controlled demonstration cases.
 - All 51 tests passed in 64.794 seconds. Tests verified deterministic WAV bytes, achieved SNR using decoded samples, output labels and plots, and stale-result clearing. Browser verification showed 17.9 BPM from both methods for the default clean sample with audio loaded and four plots, then showed 10.0 dB achieved for the noisy run. Python compilation and dependency checks passed.
 - Real recordings and counts are still deferred. The validator reports zero recording and annotation rows. The real-data method comparison and SNR conclusions stay pending. F5 is the next stage.
+
+## F5 implementation and audit on 21–22 December 2026
+
+- Prepared the [report draft](15_FINAL_REPORT_DRAFT.md), [demo and viva notes](16_FINAL_DEMO.md), and [final audit](17_FINAL_AUDIT.md). The report includes the two Butterworth designs and the computed combined response, both independent methods, the quality heuristic, and the full reference and added-noise protocol.
+- The repeatable engineering audit saved 64 trial rows and 12 summary rows, two charts, the manifest, and linked report tables under `docs/final-audit`. Both the original and fresh environments reproduced the exports and tables from the saved fixture, settings, and seed definitions. The original generated clips yielded 17.91 BPM for 18 BPM single-burst modulation and 24 BPM for the 12 BPM double-burst pattern. Those cases contain zero participants.
+- In the browser, the uploaded 18 BPM clip produced 17.9 from both estimators and a 3.35 s ACF lag. The silence example gave an input error and cleared the old result. The Evaluation tab showed no real recordings, and the Synthetic controls opened. The MAE and coverage figure now distinguishes overlapping curves.
+- Fresh install from `requirements.txt` on Windows and Python 3.12.10 resolved Streamlit 1.68.0, NumPy 2.5.5, SciPy 1.18.1, Matplotlib 3.11.2, and SoundFile 0.14.0. Dependency checks, local HTTP launch checks, and all 51 tests passed. The test suite took 31.722 seconds in that environment. See the final audit for commands and evidence.
+- The working recording, annotation, and contribution tables are still empty. The frozen real-study configuration and original midterm snapshot remain preserved. The final real-recording comparisons, device audio checks, and actual individual contributions remain open as agreed.
 
 ## Stage update template
 

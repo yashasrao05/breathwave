@@ -2,6 +2,8 @@
 
 Explain the DSP decisions using the actual implementation and measurements. Keep the report readable enough that either team member can trace a recording from input to estimate.
 
+Use the [F5 report draft](15_FINAL_REPORT_DRAFT.md) and [final demo and viva notes](16_FINAL_DEMO.md). The [final audit](17_FINAL_AUDIT.md) identifies which items still need real data or team input.
+
 ## Report structure
 
 1. **Problem and scope:** audio-based respiration-rate estimation, GUI requirement, educational use, and tested microphone conditions.
@@ -57,13 +59,13 @@ Practice with actual plots rather than memorizing generic definitions.
 
 ## Final handoff checklist
 
-- [ ] A fresh launch follows documented commands without code edits.
-- [ ] Both estimators and invalid-result behavior are demonstrated.
-- [ ] The configuration matches the report and exported settings.
+- [x] A fresh launch follows documented commands without code edits.
+- [x] Both estimators and invalid-result behavior are demonstrated on generated audio.
+- [x] The configuration matches the report and engineering export settings.
 - [ ] Original and noisy real-recording comparisons exist.
 - [ ] All attempted trials, failures, and denominators are retained.
-- [ ] Synthetic results, if present, are labeled separately.
-- [ ] Figures have units, legends, and stated populations.
+- [x] Synthetic results are labeled separately.
+- [x] The engineering figures have units and legends, and the report states which inputs they use.
 - [ ] Both members can explain one successful and one difficult case.
 - [ ] Contribution records describe actual work.
-- [ ] The midterm checkpoint record remains available.
+- [x] The midterm checkpoint record remains available.
