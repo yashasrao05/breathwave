@@ -1,16 +1,11 @@
 # Respiration Rate Estimator
 
-<<<<<<< HEAD
-This student project uses a Streamlit GUI to estimate respiration rate from recorded audio with a DSP pipeline that can be inspected step by step.
-=======
 An audio digital signal processing (DSP) web application for contactless respiration-rate estimation from recorded breathing sounds using Python, Streamlit, NumPy, SciPy, Matplotlib and SoundFile.
->>>>>>> 79812e5877b622f45f33c52eedc1817a988b0d28
+
+**Current stage.** F2 provides validated recording and annotation tables, rate and event metrics, and a frozen evaluation protocol. The real recordings and manual counts will be added later.
 
 ## Features
 
-<<<<<<< HEAD
-**Current state.** F1 adds independent autocorrelation, a comparison of the two provisional rates, and Low, Medium, or High signal quality. The real-recording pilot and manual counts are deferred. The noise study and labeled evaluation are later stages.
-=======
 - WAV file upload and browser-based microphone recording (`st.audio_input`), accepting mono or stereo WAV-family files (`WAV`, `WAVEX`, `RF64`) at 8,000 Hz or higher, 30–120 seconds long and up to 50 MiB.
 - Original audio metadata inspection (duration, sample rate, channel count), in-app playback and unmodified **Save original WAV** download.
 - Non-destructive preprocessing that retains original sample amplitudes for quality checks, averages stereo channels to mono, subtracts DC offset and resamples to 16,000 Hz with polyphase FIR anti-alias filtering (`resample_poly`).
@@ -19,20 +14,12 @@ An audio digital signal processing (DSP) web application for contactless respira
 - Full-clip filtering prior to excluding five-second start and end margins from cycle detection, avoiding artificial crop edges inside the analyzed region.
 - Interactive diagnostic plots: min/max-binned original and filtered waveforms, input audio PSD spectrogram (512-sample Hann window, 256-sample overlap), and aligned raw RMS vs. signed filtered envelope with candidate cycle markers.
 - Candidate peak detection (`scipy.signal.find_peaks`) with an adjustable prominence fraction (`0.05`–`0.80`, default `0.15`), minimum 1.25 s peak spacing and median-interval BPM calculation.
+- Independent envelope autocorrelation, a lag plot, rate comparison, and a Low, Medium, or High signal-quality rating.
 - Explicit handling of flat envelopes, insufficient markers, out-of-range rates and high interval variability, reporting `Unavailable` with diagnostic reasons rather than clamping or substituting zero BPM.
 - Automatic clearing of cached results whenever the audio source, uploaded/recorded audio or detection prominence setting changes.
->>>>>>> 79812e5877b622f45f33c52eedc1817a988b0d28
 
 ## Architecture
 
-<<<<<<< HEAD
-**Midterm materials.** Actual member contributions, microphone capture, and audible playback still need manual evidence. See the [six-slide presentation content](docs/12_MIDTERM_PRESENTATION.md), [demo runbook](docs/13_MIDTERM_DEMO.md), and [M5 acceptance audit](docs/14_M5_AUDIT.md).
-
-To prepare repeatable generated demo inputs, run:
-
-```powershell
-.\.venv\Scripts\python.exe tools/prepare_midterm_demo.py
-=======
 ```mermaid
 flowchart LR
   IN["WAV Upload or Browser Mic"] --> READ["read_wav Header and Sample Validation"]
@@ -43,11 +30,12 @@ flowchart LR
   RMS --> EBPF["Envelope Band-Pass (0.1-0.8 Hz, Butterworth SOS)"]
   EBPF --> EDGE["Exclude 5 s Start and End Margins"]
   EDGE --> PEAK["detect_cycles: find_peaks and Median-Interval BPM"]
-  PEAK --> GUI["Streamlit GUI: Provisional Rate, Details and Plots"]
->>>>>>> 79812e5877b622f45f33c52eedc1817a988b0d28
+  EDGE --> ACF["Envelope autocorrelation and BPM"]
+  PEAK --> GUI["Streamlit GUI: Both Rates, Signal Quality and Plots"]
+  ACF --> GUI
 ```
 
-The application operates offline on complete recordings rather than real-time streams. `dsp.py` runs independently of Streamlit: it validates decoded WAV samples, preprocesses them to a uniform 16,000 Hz mono representation without peak normalization, filters the audible band to suppress low-frequency rumble and high-frequency noise, extracts the slow amplitude envelope, filters that envelope over the target respiration bandwidth and identifies candidate cycle peaks inside the central interval. `app.py` manages session state, playback, downloads, controls and Matplotlib visualizations.
+The application processes complete recordings offline. `dsp.py` validates the WAV, prepares 16,000 Hz mono audio, and computes peak and autocorrelation estimates from the same central filtered envelope. `app.py` manages session state, playback, downloads, controls and Matplotlib visualizations.
 
 ## DSP pipeline and configuration
 
@@ -82,6 +70,8 @@ For visualization in [app.py](app.py), waveforms use extrema-preserving min/max 
 - **Unavailable results:** If the central RMS envelope is flat, the filtered envelope percentile span is negligible, fewer than three markers are detected, or the resulting rate falls outside `6`–`48` BPM, `peak_bpm` is returned as `None` and displayed as `Unavailable` with the underlying reason. Out-of-range rates are never clamped to boundary values.
 - **Provisional interpretation:** One complete breathing cycle consists of both inhalation and exhalation, which can appear as two separate acoustic bursts per breath. Detected peaks represent candidate events rather than verified full breaths, and the pipeline intentionally avoids automatic halving or heuristic post-hoc correction.
 
+Autocorrelation selects the strongest positive local peak at lags from 1.25 to 10 seconds. ACF BPM is 60 divided by the selected lag. Both methods can agree on the same harmonic and miscount full breaths. See the [signal-quality rules](docs/01_PROJECT_BLUEPRINT.md#signal-quality-indicator).
+
 ## Input validation and audio handling
 
 `read_wav` inspects the WAV header before loading audio samples and rejects empty payloads, payloads exceeding 50 MiB, non-WAV formats, zero-sample files, channel counts other than 1 or 2, sample rates below 8,000 Hz, durations outside 30–120 seconds, truncated files and non-finite (`NaN`/`Inf`) samples.
@@ -92,7 +82,8 @@ For visualization in [app.py](app.py), waveforms use extrema-preserving min/max 
 
 ```text
 app.py                         Streamlit web interface, state management, playback and plots
-dsp.py                         Independent DSP configuration, I/O validation, filtering and peak BPM
+dsp.py                         Audio processing, both BPM estimators and signal quality
+evaluation.py                  Reference CSV validation and rate and peak-event metrics
 requirements.txt               Python runtime dependencies
 .streamlit/config.toml         Server upload limit (50 MiB) and light UI theme
 tools/prepare_midterm_demo.py  Deterministic acoustic test-signal generator and pipeline runner
@@ -128,38 +119,31 @@ python -m venv .venv
 
 For macOS/Linux shells, replace `.\.venv\Scripts\python.exe` with `./.venv/bin/python`.
 
-<<<<<<< HEAD
-1. Choose **Upload WAV** or **Record audio**. Allow microphone access when recording.
-2. Provide 30 to 120 seconds of audio, preferably around 60 seconds. Use mono or stereo WAV with a sample rate of at least 8000 Hz, up to 50 MB.
-3. Inspect the original duration, sample rate, channels, and playback.
-   Use **Save original WAV** to download the original input, and rename each take before starting another recording.
-4. Click **Analyze audio** to compare the provisional peak and ACF rates. The app shows their difference, signal quality, candidate count, and analyzed duration. Unusable estimates appear as **Unavailable** with a reason.
-5. Inspect the waveforms, spectrogram, envelope with candidate markers, and ACF plot with its selected lag. Gray waveform and envelope margins mark the first and last five seconds excluded from rate estimation.
-6. Open **Filter and envelope settings** to see the actual cutoffs, filter design, RMS window/hop, and envelope sample rate.
-7. Inspect **Cycle detection details** for marker times, actual prominence threshold, median interval, and interval variability. **Detection settings** offers a prominence-fraction slider for pilot tuning; changing it clears the previous result until you analyze again.
-=======
 ## Using the application
->>>>>>> 79812e5877b622f45f33c52eedc1817a988b0d28
 
 1. Choose **Upload WAV** to load an existing recording or **Record audio** to capture audio through the browser microphone (grant microphone permission when prompted).
 2. Review the detected duration, sample rate and channel count, and verify audio output using the built-in player. Optionally click **Save original WAV** to download and rename the unprocessed clip before recording another take.
 3. Adjust **Peak prominence fraction** under **Detection settings** if needed (`0.15` by default). Changing either the input audio or the prominence slider clears any previous analysis result.
-4. Click **Analyze audio** to run preprocessing, filtering, RMS envelope extraction and candidate cycle detection.
-5. Inspect the provisional BPM, candidate marker count, analyzed duration, **Cycle detection details**, **Filter and envelope settings**, and the three diagnostic plot panels. Shaded gray intervals indicate the first and last five seconds excluded from cycle detection.
+4. Click **Analyze audio** to compare the provisional peak and ACF rates. The app shows their difference, signal quality, candidate marker count, and analyzed duration.
+5. Inspect the waveforms, spectrogram, envelope with candidate markers, and ACF plot with its selected lag. Gray margins show the portions excluded from rate estimation.
+
+## Prepare evaluation recordings
+
+Add original WAVs and manual references using the [recording table](data/recordings.csv) and [annotation table](data/annotations.csv). Run the CSV validator from the project folder.
+
+```powershell
+.\.venv\Scripts\python.exe evaluation.py
+```
+
+Both tables currently have headers only. Separate development takes from final evaluation takes and use a manual reference over the same central interval as the app. See the [frozen protocol and metric rules](docs/04_FINAL_EVALUATION_PLAN.md#f2-label-protocol) and [settings snapshot](docs/final-evaluation-config.json).
 
 ## Generated test signals
 
 To generate deterministic 60-second, 16,000 Hz mono FLOAT WAV acoustic test signals (using an amplitude-modulated 700 Hz carrier) and inspect their pipeline outputs, run:
 
-<<<<<<< HEAD
-F1 searches the normalized autocorrelation for the strongest positive local peak at lags from 1.25 to 10 seconds. ACF BPM is 60 divided by that lag. Signal quality uses periodicity, the number of periods in the window, peak interval consistency, method agreement, and potential clipping in PCM audio. Both estimators can agree on the same harmonic and miscount full breaths. The [blueprint](docs/01_PROJECT_BLUEPRINT.md#signal-quality-indicator) details the rules.
-
-The microphone works through the browser. Use localhost for the local demo. Microphone permission, actual capture, and audible playback must be checked on the demo device. The app keeps the current audio in the running session and does not save recordings to a data folder automatically.
-=======
 ```powershell
 .\.venv\Scripts\python.exe tools/prepare_midterm_demo.py
 ```
->>>>>>> 79812e5877b622f45f33c52eedc1817a988b0d28
 
 This writes six test clips into `data/midterm_engineering/` (clean modulation at 12, 18 and 24 BPM; a 12 BPM double-burst stress case; an unmodulated constant carrier; and silence) along with measured outputs in `data/midterm_engineering/latest-run.json`. These files are deterministic engineering test fixtures for verifying DSP behavior, not recordings of human breathing.
 
@@ -181,27 +165,18 @@ Automated coverage across [tests/](tests/) includes:
 
 Known limitations and scope notes:
 
-- **Single estimator and unvalidated real-world accuracy:** Rate estimation currently relies solely on candidate envelope peak intervals. Real human breathing recordings, manual cycle annotations, autocorrelation comparison and noise-robustness sweeps are not yet evaluated in the codebase.
+- **Real-recording evidence pending.** Both estimators have been checked on generated signals. Labeled recordings are needed for the method comparison and error-versus-SNR study.
 - **Double-counting susceptibility:** Audible inhale and exhale bursts within a single breath can trigger two candidate markers per cycle (as demonstrated by the 12 BPM double-burst stress fixture yielding 24 BPM).
 - **Hardware checks:** Automated tests exercise `st.audio_input` with staged WAV bytes; live microphone capture, browser file downloads and speaker playback depend on the host browser and audio hardware.
 - **Educational scope:** This software is an educational DSP demonstration and is not intended for medical or clinical diagnosis.
 
-<<<<<<< HEAD
-Browser upload, download, and re-upload were verified with a generated WAV. The microphone recording path and audible playback still need checks on the intended device. The F1 suite includes 35 tests. See the [F1 results and verification](docs/06_PROGRESS_AND_HANDOFF.md#f1-implementation-on-21-december-2026).
-=======
+Browser upload, download, and re-upload were verified with a generated WAV. See the [progress and verification record](docs/06_PROGRESS_AND_HANDOFF.md), [midterm presentation content](docs/12_MIDTERM_PRESENTATION.md), [demo runbook](docs/13_MIDTERM_DEMO.md), and [midterm audit](docs/14_M5_AUDIT.md).
+
 ## Contributors
->>>>>>> 79812e5877b622f45f33c52eedc1817a988b0d28
 
 - **Sachidanand N C** ([GitHub](https://github.com/sachidanandnc))
 - **yashasrao05** ([GitHub](https://github.com/yashasrao05))
 
-<<<<<<< HEAD
-- [app.py](app.py): Streamlit input, playback, settings, provisional rate summary, and signal plots with candidate markers.
-- [dsp.py](dsp.py) contains the shared configuration, audio and envelope processing, both rate estimators, and signal-quality rules.
-- [requirements.txt](requirements.txt): application dependencies.
-- [tests](tests/): audio preparation, filtering, envelope, peak-rate, and GUI regression checks.
-=======
 ## License
->>>>>>> 79812e5877b622f45f33c52eedc1817a988b0d28
 
 No license file is currently included in this repository.

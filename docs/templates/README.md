@@ -1,6 +1,6 @@
 # Data templates
 
-The CSV files contain headers only. Copy them to data or results folders when implementation reaches the relevant stage. Do not add fabricated sample measurements.
+The CSV files in this folder contain headers only. F2 has working copies at [data/recordings.csv](../../data/recordings.csv) and [data/annotations.csv](../../data/annotations.csv). Add actual records there and validate them with `python evaluation.py`. See the [F2 label protocol](../04_FINAL_EVALUATION_PLAN.md#f2-label-protocol).
 
 ## Recordings
 
@@ -16,7 +16,7 @@ recordings.csv has one row per original file:
 - analysis_start_s and analysis_end_s: the common scoring interval in original clip time.
 - reference_method: event_timestamps or timed_count.
 - manual_complete_cycles and reference_window_duration_s: only for a timed-count reference.
-- event_labels_scorable: true or false.
+- event_labels_scorable: true when the clip has comparable burst-maximum labels for peak scoring. Use false for count-only or onset-only labels.
 - notes: uncertainties and relevant conditions.
 
 For timed counts, the analysis start/end must match the timed reference window, and the duration field must equal their difference. Timestamp-reference rates are derived from annotations, not typed from the intended pace.
@@ -24,11 +24,11 @@ For timed counts, the analysis start/end must match the timed reference window, 
 ## Annotations
 
 annotations.csv has one row per manually marked event:
-- recording_id and event_index.
+- recording_id and event_index, a positive integer in cycle order.
 - event_time_s: seconds from the original recording start.
 - event_type: cycle_burst_maximum or inhale_start.
 - labeler_id: anonymous ID.
-- scorable: true or false.
+- scorable: true or false for comparison with the app's peak markers. A timestamp can be adequate for counting cycles even when its exact burst-maximum timing is uncertain.
 - notes.
 
 Use at least three valid events for a provisional timestamp-based rate reference. Only cycle_burst_maximum events support the planned peak-event F1. Do not mix event types in one rate series. Original annotations remain unchanged across added-noise trials.

@@ -8,16 +8,16 @@ Use this file as the state record between chats. Update it after each implementa
 | --- | --- |
 | Last updated | 21 December 2026 |
 | Active milestone | Final project |
-| Active stage | F1 implemented and verified on generated inputs. Real clips and manual counts are deferred. |
+| Active stage | F2 implemented and verified with hand-checkable examples. Real clips and manual counts are deferred. |
 | Documentation pack | Created |
-| Application code | Audio analysis, original WAV saving, peak and ACF rates, ACF plot, method difference, and signal quality. |
+| Application code | Audio analysis, original WAV saving, peak and ACF rates, quality, plus F2 CSV validation and scoring. |
 | Real recordings | None found in the project on 21 December 2026 |
-| Manual labels | Annotation table and pilot worksheet are empty |
+| Manual labels | Working recording and annotation CSVs contain headers only. The label protocol is frozen with `f2-baseline-v1`. |
 | GUI verification | F1 side-by-side rates, quality, selected lag, and four figures verified in the browser. Pre-final WAV save round trip verified. Physical capture and audible playback pending. |
-| DSP verification | F1: 35 tests passed in 32.783 s. Peak outputs match the preserved midterm cases. Real-recording validation pending. |
+| Verification | F2: 43 tests passed in 33.523 s. The dataset validator accepts the empty tables and checks the frozen settings. Real-recording validation pending. |
 | Experimental results | Engineering sanity checks only; real-recording evaluation pending |
-| Next action | F2 implements reference labels, metrics, and the evaluation freeze. Collect pilot and evaluation WAVs with manual references when available. |
-| Final-project phase | F1 complete. F2–F5 pending. |
+| Next action | F3 implements the original-clip comparison, controlled noise sweep, and result export. Collect pilot and evaluation WAVs with manual references when available. |
+| Final-project phase | F1 and F2 complete. F3–F5 pending. |
 
 ## Stage tracker
 
@@ -30,7 +30,7 @@ Use this file as the state record between chats. Update it after each implementa
 | M4 | Pilot support and real-recording checks | Software/preparation complete under revised scope; real-data validation deferred | User authorized recordings later; save control, guide, and worksheet ready; no real pilot results |
 | M5 | Midterm checkpoint | Software/demo preparation complete and reverified; overall validation checkpoint partial | Six-slide content, demo runbook, acceptance audit, preserved snapshot; latest 31-test and launch checks pass |
 | F1 | ACF and quality | Implemented and verified on engineering inputs | 35 tests pass, browser verified, engineering results below |
-| F2 | Labels, metrics, frozen protocol | Not started | |
+| F2 | Labels, metrics, frozen protocol | Implemented and verified with test fixtures | CSV validation, both rate scores, peak-event metrics, and baseline `f2-baseline-v1` |
 | F3 | Method comparison and SNR study | Not started | |
 | F4 | Optional synthetic mode | Not started | |
 | F5 | Final audit and report | Not started | |
@@ -53,7 +53,7 @@ M2 adds the 100–2000 Hz audio band-pass and 0.1–0.8 Hz envelope band-pass, b
 
 M3 adds find_peaks on the central filtered envelope with a default prominence fraction of 0.15 and minimum spacing of 1.25 seconds (25 samples). At least three markers are required; BPM is 60/median(intervals). Flat RMS, negligible rhythm variation, too few markers, or an out-of-range result produce unavailable BPM. Available results are provisional. The flat-envelope fraction is 0.01; interval CV above 0.2 adds a warning. Per-run configuration, marker times/prominences, intervals, and interval variability are retained.
 
-F1 uses the strongest positive peak of the normalized, mean-removed envelope ACF at 1.25–10 s. Quality uses three periods, ACF thresholds of 0.3 and 0.5, method-difference thresholds of 2 and 4 BPM, interval CV of 0.2, and a possible clipping threshold of 1% of PCM samples at or above 0.99 full scale. The [blueprint](01_PROJECT_BLUEPRINT.md#signal-quality-indicator) records how the rules combine. Evaluation settings still need to be frozen.
+F1 uses the strongest positive peak of the normalized, mean-removed envelope ACF at 1.25–10 s. Quality uses three periods, ACF thresholds of 0.3 and 0.5, method-difference thresholds of 2 and 4 BPM, interval CV of 0.2, and a possible clipping threshold of 1% of PCM samples at or above 0.99 full scale. The [blueprint](01_PROJECT_BLUEPRINT.md#signal-quality-indicator) records how the rules combine. F2 froze these defaults and the [label protocol](04_FINAL_EVALUATION_PLAN.md#f2-label-protocol) in [the final evaluation snapshot](final-evaluation-config.json).
 
 Tested environment: Windows, Python 3.12.10, Streamlit 1.67.0, NumPy 2.5.5, SciPy 1.18.1, Matplotlib 3.11.2, and SoundFile 0.14.0. A project-local .venv is installed; py launcher discovery failed, so Python 3.12 was invoked using its existing executable path during setup.
 
@@ -150,6 +150,14 @@ When code exists, record: audio band and N; filtering procedure; processing samp
 The double-burst case shows that agreement and strong periodicity can describe the wrong cycle. The white-noise case has no known periodic rate. Its candidate values remain visible with a Low rating. A short, slow generated case returned 7.59 BPM from ACF while the peak method was unavailable. A clipped PCM case returned two close estimates and received Low quality.
 
 Real recordings and manual counts are deferred as requested. The midterm reference files still hold the historical milestone, and labeled evaluation begins in F2.
+
+## F2 implementation on 21 December 2026
+
+- `evaluation.py` loads and validates the working recording and annotation tables. It keeps cohort labels, checks paths and shared intervals, and supports manual references from consistent full-cycle timestamps or timed counts. The `evaluation.py` command validated zero recording rows and zero annotation rows, as expected while collection is deferred.
+- `score_recording` takes one frozen analysis and produces a row for each method. `summarize_rates` reports MAE, valid-estimate coverage, their denominators, and paired MAE for a single cohort and condition. An absent estimate stays blank. A run with no predicted peaks has zero event recall and F1 when a complete scorable reference series exists. An input failure preserves both method rows and leaves event scores blank.
+- Peak event scoring uses burst maxima and inclusive ±0.5 s one-to-one matching. It maximizes match count and then minimizes total absolute timing error. Onset-only or uncertain timestamp series can support rate comparisons when full cycles are clear. Their peak-event metrics stay blank. ACF receives rate metrics because its output is a period instead of an event sequence.
+- The frozen configuration is `f2-baseline-v1`. The test suite checks agreement with the running DSP defaults and verifies that scoring rejects a changed prominence setting or an incompatible analysis window. The full suite passed **43 tests in 33.523 seconds**. Eight F2 tests cover CSV validation, interval edges, duplicate predictions, match tie-breaking, missing estimates, ambiguous and onset-only labels, denominator handling, and scoring the actual DSP output. Python compilation and the dependency check passed.
+- Next stage is F3. The real recordings, manual counts, and real-data comparison remain deferred. No real error or SNR result has been entered.
 
 ## Stage update template
 

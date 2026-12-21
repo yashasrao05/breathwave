@@ -10,6 +10,17 @@ Do not infer achieved BPM from the requested pace. Derive the reference from man
 
 Preserve original files and document the analyzed time interval. Use the common central interval for both methods and the reference. Keep an inventory in recordings.csv and annotations in annotations.csv, using the supplied schemas.
 
+## F2 label protocol
+
+The evaluation baseline is `f2-baseline-v1`, saved on 21 December 2026 with the F1 DSP settings and the label protocol. Scoring checks that a run used those settings and the declared interval. If pilot evidence later supports a change, record a new configuration ID before running the evaluation and retain this snapshot. [Frozen configuration](final-evaluation-config.json)
+
+1. Add a row per original WAV in [recordings.csv](../data/recordings.csv). Use unique IDs and paths. Mark the earlier pilot takes `development` and held-out takes `evaluation`. Set `source_type` to `real` for participant recordings.
+2. Record times in seconds from the original WAV start. The scoring window includes 5.00 s and excludes `duration_s - 5.00` s. Write the duration and interval to at least millisecond precision. The validator allows 0.001 s for rounding or resampling. For a 60 s clip, use `[5, 55)`.
+3. For `event_timestamps`, put one event per full cycle in [annotations.csv](../data/annotations.csv) before viewing predicted peaks. Use one event type for the clip and positive increasing indices. At least three consecutive events in the interval are needed for a timestamp-based BPM. If a gap is known, preserve it in the indices and use a reliable timed count if available.
+4. For `timed_count`, count full cycles over the entire declared window and enter both the positive whole-cycle count and that window's duration. Example arithmetic for a 60 s clip with 15 complete cycles in its 50 s window gives `60 × 15 ÷ 50 = 18 BPM`. Leave both fields blank while waiting for the reference.
+5. Enter `false` for `event_labels_scorable` when you have only a timed count or no comparable burst-maximum series. With `inhale_start`, consistent full-cycle timestamps may still support BPM. Mark individual uncertain burst maxima `scorable=false`. The scorer leaves peak-event metrics blank for a clip with an uncertain in-window burst maximum or gaps in its event series. This avoids counting peaks in incompletely labeled regions as false positives. Use timestamps for rate only if full-cycle counting is still reliable.
+6. Run `python evaluation.py` in the project environment to validate the two CSVs. This checks inventory and event fields without reading WAV bytes. File decoding and per-trial results are part of F3. The working CSVs currently have headers only.
+
 ## Reference events and rate
 
 The default timestamp event for event-scoring is cycle_burst_maximum: the amplitude maximum of the dominant inhale-related burst, identified once per full inhale-exhale cycle from replay and the unfiltered RMS display. Use a partner's full-cycle notes when helpful. The labeler should not see automatic peak markers while assigning reference events.
@@ -47,6 +58,8 @@ Report:
 - each method's valid-estimate coverage: valid estimates divided by eligible recordings or trials;
 - paired MAE comparison on clips/trials where both methods return a valid estimate;
 - individual clip results, including failures.
+
+F2 coverage counts available estimates over all attempted clips in one cohort and condition. MAE uses only clips with both a manual reference and a numeric method estimate. Paired MAE uses the same clips for both methods and requires a reference and two estimates. An empty denominator leaves the corresponding metric blank. `summarize_rates` expects both method rows for every attempted clip and rejects combining development, evaluation, real, and synthetic groups in one summary.
 
 An unavailable estimate has a blank BPM and error plus a status/reason. Do not substitute zero BPM or silently remove the row. Always state the denominator of MAE and coverage. Error among only surviving estimates can improve while the method is failing more often.
 

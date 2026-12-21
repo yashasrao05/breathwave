@@ -1,0 +1,46 @@
+{
+  "config_id": "f2-baseline-v1",
+  "frozen_on": "2026-12-21",
+  "dsp": {
+    "sample_rate": 16000,
+    "min_source_sample_rate": 8000,
+    "min_duration_s": 30,
+    "max_duration_s": 120,
+    "max_upload_bytes": 52428800,
+    "silence_rms": 1e-06,
+    "audio_band_hz": [100.0, 2000.0],
+    "envelope_band_hz": [0.1, 0.8],
+    "filter_design_order": 2,
+    "rms_window_s": 0.25,
+    "rms_hop_s": 0.05,
+    "edge_margin_s": 5.0,
+    "peak_prominence_fraction": 0.15,
+    "min_cycle_markers": 3,
+    "flat_envelope_fraction": 0.01,
+    "interval_cv_warning": 0.2,
+    "min_acf_periods": 3,
+    "weak_acf_strength": 0.3,
+    "strong_acf_strength": 0.5,
+    "high_quality_difference_bpm": 2.0,
+    "low_quality_difference_bpm": 4.0,
+    "pcm_near_full_scale": 0.99,
+    "pcm_clipping_fraction": 0.01
+  },
+  "labels": {
+    "window": "half-open original-clip seconds, after excluding the DSP edge margins",
+    "window_rounding_s": 0.001,
+    "min_reference_events": 3,
+    "peak_event_type": "cycle_burst_maximum",
+    "peak_match_tolerance_s": 0.5,
+    "peak_match_rule": "one-to-one, maximize matches then minimize total absolute timing error",
+    "exclude_uncertain_event_series": true
+  },
+  "verified_environment": {
+    "python": "3.12.10",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "soundfile": "0.14.0",
+    "streamlit": "1.67.0",
+    "matplotlib": "3.11.2"
+  }
+}
