@@ -35,6 +35,12 @@
     "peak_match_rule": "one-to-one, maximize matches then minimize total absolute timing error",
     "exclude_uncertain_event_series": true
   },
+  "noise": {
+    "added_snr_db": [20, 10, 5, 0, -5],
+    "seeds": [11, 22, 33],
+    "snr_tolerance_db": 0.000001,
+    "generator": "NumPy PCG64, SeedSequence entropy [seed, byte length of recording_id, ...UTF-8 bytes of recording_id]"
+  },
   "verified_environment": {
     "python": "3.12.10",
     "numpy": "2.5.5",

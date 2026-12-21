@@ -8,16 +8,16 @@ Use this file as the state record between chats. Update it after each implementa
 | --- | --- |
 | Last updated | 21 December 2026 |
 | Active milestone | Final project |
-| Active stage | F2 implemented and verified with hand-checkable examples. Real clips and manual counts are deferred. |
+| Active stage | F3 implemented and verified with generated audio. Real clips, manual counts, and real-data results are deferred. |
 | Documentation pack | Created |
-| Application code | Audio analysis, original WAV saving, peak and ACF rates, quality, plus F2 CSV validation and scoring. |
+| Application code | Original audio analysis and saving, both rate estimators, and an Evaluation tab with SNR trials, summaries, plots, and downloads. |
 | Real recordings | None found in the project on 21 December 2026 |
 | Manual labels | Working recording and annotation CSVs contain headers only. The label protocol is frozen with `f2-baseline-v1`. |
-| GUI verification | F1 side-by-side rates, quality, selected lag, and four figures verified in the browser. Pre-final WAV save round trip verified. Physical capture and audible playback pending. |
-| Verification | F2: 43 tests passed in 33.523 s. The dataset validator accepts the empty tables and checks the frozen settings. Real-recording validation pending. |
+| GUI verification | Browser shows the Evaluation tab and its missing-recordings message. Generated results, charts, and download controls passed AppTest. Physical capture and audible playback pending. |
+| Verification | F3: 48 tests passed in 43.312 s. Identical trial results across two runs of the generated stereo fixture, with achieved SNR verified for every mixture. |
 | Experimental results | Engineering sanity checks only; real-recording evaluation pending |
-| Next action | F3 implements the original-clip comparison, controlled noise sweep, and result export. Collect pilot and evaluation WAVs with manual references when available. |
-| Final-project phase | F1 and F2 complete. F3–F5 pending. |
+| Next action | Add the real WAVs and manual references later, then run the Evaluation tab and retain the four downloads. F4 is the optional synthetic demonstration stage. |
+| Final-project phase | F1–F3 software complete. Real F3 evaluation, F4, and F5 pending. |
 
 ## Stage tracker
 
@@ -31,7 +31,7 @@ Use this file as the state record between chats. Update it after each implementa
 | M5 | Midterm checkpoint | Software/demo preparation complete and reverified; overall validation checkpoint partial | Six-slide content, demo runbook, acceptance audit, preserved snapshot; latest 31-test and launch checks pass |
 | F1 | ACF and quality | Implemented and verified on engineering inputs | 35 tests pass, browser verified, engineering results below |
 | F2 | Labels, metrics, frozen protocol | Implemented and verified with test fixtures | CSV validation, both rate scores, peak-event metrics, and baseline `f2-baseline-v1` |
-| F3 | Method comparison and SNR study | Not started | |
+| F3 | Method comparison and SNR study | Implemented and verified on test fixtures. Real-data study pending. | 48 tests pass, browser tab verified, deterministic SNR trials and exports checked |
 | F4 | Optional synthetic mode | Not started | |
 | F5 | Final audit and report | Not started | |
 
@@ -158,6 +158,14 @@ Real recordings and manual counts are deferred as requested. The midterm referen
 - Peak event scoring uses burst maxima and inclusive ±0.5 s one-to-one matching. It maximizes match count and then minimizes total absolute timing error. Onset-only or uncertain timestamp series can support rate comparisons when full cycles are clear. Their peak-event metrics stay blank. ACF receives rate metrics because its output is a period instead of an event sequence.
 - The frozen configuration is `f2-baseline-v1`. The test suite checks agreement with the running DSP defaults and verifies that scoring rejects a changed prominence setting or an incompatible analysis window. The full suite passed **43 tests in 33.523 seconds**. Eight F2 tests cover CSV validation, interval edges, duplicate predictions, match tie-breaking, missing estimates, ambiguous and onset-only labels, denominator handling, and scoring the actual DSP output. Python compilation and the dependency check passed.
 - Next stage is F3. The real recordings, manual counts, and real-data comparison remain deferred. No real error or SNR result has been entered.
+
+## F3 implementation on 21 December 2026
+
+- Added the **Evaluation** tab. It loads real WAV selections from the recording inventory, keeps development and evaluation runs separate, shows original and added-noise results, and offers trial CSV, summary CSV, chart PNG, and run settings JSON downloads.
+- The frozen DSP and label settings remain the F2 baseline. The noise schedule now records five levels, 20, 10, 5, 0, and −5 dB, with seeds 11, 22, and 33. The runner adds scaled float noise to the DC-removed source-rate mono audio, verifies achieved SNR on the declared interval, and processes each mixture once through the F1 pipeline. Both methods share that signal. Original rows keep blank SNR and seed fields.
+- The summary averages errors within recordings and then weights recordings equally. It includes coverage over attempted trials, error denominators, and paired MAE over trials with both rates and a reference. Missing files and zero-power inputs keep their result rows and reasons. One run uses one recording role and source type.
+- All 48 tests passed in 43.312 seconds. The generated stereo WAV produced 32 method rows across one original and 15 noisy signals, with identical results on rerun apart from the run ID. Every measured SNR matched its target within tolerance. Tests also checked the missing-file and zero-power exports, equal-weight aggregation, paired denominators, and results tables, plot, and download controls. The local Evaluation tab showed the empty real dataset in the browser. Dependency and compilation checks passed.
+- The real inventory and label table still contain zero data rows. The recorded trial checks are engineering tests. Real comparison tables and error-versus-SNR conclusions are pending until the labeled WAVs are supplied. The [study workflow](04_FINAL_EVALUATION_PLAN.md#run-and-save-the-study) records how to run and save results then. Work stops at F3 pending the next instruction.
 
 ## Stage update template
 

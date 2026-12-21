@@ -11,6 +11,7 @@ import streamlit as st
 from scipy.signal import spectrogram
 
 from dsp import AUDIO_CONFIG, InsufficientSignalError, analyze_audio, prepare_audio, read_wav
+from evaluation_view import show_evaluation
 
 
 def draw_waveform(axis, samples, sample_rate, title, color):
@@ -176,10 +177,7 @@ def show_autocorrelation(analysis):
     st.caption("The ACF compares the central filtered envelope with shifted copies of itself. BPM is 60 divided by the selected lag in seconds.")
 
 
-def main():
-    st.set_page_config(page_title="Respiration Rate Estimator", page_icon="🎙️", layout="centered")
-    st.title("Respiration Rate Estimator")
-    st.caption("An educational audio and digital signal processing project.")
+def show_analysis():
     st.write("Record or upload a breathing sample to begin.")
     st.info("Compare provisional breathing rates from peak detection and autocorrelation. Check candidate markers against full breathing cycles.")
 
@@ -281,6 +279,17 @@ def main():
             show_autocorrelation(analysis)
 
     st.caption("Educational demonstration only. Not a medical diagnostic tool.")
+
+
+def main():
+    st.set_page_config(page_title="Respiration Rate Estimator", page_icon="🎙️", layout="centered")
+    st.title("Respiration Rate Estimator")
+    st.caption("An educational audio and digital signal processing project.")
+    analysis_tab, evaluation_tab = st.tabs(["Analyze", "Evaluation"])
+    with analysis_tab:
+        show_analysis()
+    with evaluation_tab:
+        show_evaluation()
 
 
 if __name__ == "__main__":

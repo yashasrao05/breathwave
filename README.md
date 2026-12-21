@@ -2,7 +2,7 @@
 
 An audio digital signal processing (DSP) web application for contactless respiration-rate estimation from recorded breathing sounds using Python, Streamlit, NumPy, SciPy, Matplotlib and SoundFile.
 
-**Current stage.** F2 provides validated recording and annotation tables, rate and event metrics, and a frozen evaluation protocol. The real recordings and manual counts will be added later.
+**Current stage.** The F3 Evaluation tab compares both methods on original WAVs and runs the controlled noise sweep. The workflow has been verified with generated audio. The real recordings and manual counts are deferred.
 
 ## Features
 
@@ -15,6 +15,7 @@ An audio digital signal processing (DSP) web application for contactless respira
 - Interactive diagnostic plots: min/max-binned original and filtered waveforms, input audio PSD spectrogram (512-sample Hann window, 256-sample overlap), and aligned raw RMS vs. signed filtered envelope with candidate cycle markers.
 - Candidate peak detection (`scipy.signal.find_peaks`) with an adjustable prominence fraction (`0.05`–`0.80`, default `0.15`), minimum 1.25 s peak spacing and median-interval BPM calculation.
 - Independent envelope autocorrelation, a lag plot, rate comparison, and a Low, Medium, or High signal-quality rating.
+- Evaluation for labeled real recordings with added-noise SNR trials, error and coverage charts, and downloadable results.
 - Explicit handling of flat envelopes, insufficient markers, out-of-range rates and high interval variability, reporting `Unavailable` with diagnostic reasons rather than clamping or substituting zero BPM.
 - Automatic clearing of cached results whenever the audio source, uploaded/recorded audio or detection prominence setting changes.
 
@@ -83,7 +84,8 @@ Autocorrelation selects the strongest positive local peak at lags from 1.25 to 1
 ```text
 app.py                         Streamlit web interface, state management, playback and plots
 dsp.py                         Audio processing, both BPM estimators and signal quality
-evaluation.py                  Reference CSV validation and rate and peak-event metrics
+evaluation.py                  Reference CSV validation, experiment runner and metrics
+evaluation_view.py             Evaluation tab, charts and downloads
 requirements.txt               Python runtime dependencies
 .streamlit/config.toml         Server upload limit (50 MiB) and light UI theme
 tools/prepare_midterm_demo.py  Deterministic acoustic test-signal generator and pipeline runner
@@ -136,6 +138,8 @@ Add original WAVs and manual references using the [recording table](data/recordi
 ```
 
 Both tables currently have headers only. Separate development takes from final evaluation takes and use a manual reference over the same central interval as the app. See the [frozen protocol and metric rules](docs/04_FINAL_EVALUATION_PLAN.md#f2-label-protocol) and [settings snapshot](docs/final-evaluation-config.json).
+
+After adding the recordings, open **Evaluation**, choose the **Evaluation** recording set and the clips to include, then click **Run original and noise sweep**. You can download the per-trial CSV, summary CSV, SNR chart, and run settings. Added SNR is measured relative to the original audio, which can already contain noise. See the [evaluation workflow](docs/04_FINAL_EVALUATION_PLAN.md#run-and-save-the-study).
 
 ## Generated test signals
 

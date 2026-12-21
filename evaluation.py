@@ -1,17 +1,27 @@
-"""Read manual references and score one condition with the frozen F2 protocol."""
+"""Validate manual references and run the frozen breathing-rate experiment."""
 
 import argparse
+from collections import defaultdict
 import csv
+from datetime import datetime, timezone
+from importlib.metadata import version
+from io import StringIO
 import json
-from math import isclose, isfinite
+from math import ceil, isclose, isfinite, log10, sqrt
 from pathlib import Path, PureWindowsPath
+from platform import python_version
 from statistics import fmean
+from uuid import uuid4
 
-from dsp import AUDIO_CONFIG
+import numpy as np
+
+from dsp import AUDIO_CONFIG, analyze_audio, prepare_audio, read_wav
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 FROZEN_CONFIG = PROJECT_ROOT / "docs" / "final-evaluation-config.json"
+RECORDINGS_CSV = PROJECT_ROOT / "data" / "recordings.csv"
+ANNOTATIONS_CSV = PROJECT_ROOT / "data" / "annotations.csv"
 RECORDING_FIELDS = (
     "recording_id", "participant_id", "file_path", "dataset_role", "source_type", "duration_s",
     "analysis_start_s", "analysis_end_s", "reference_method", "manual_complete_cycles",
@@ -19,6 +29,16 @@ RECORDING_FIELDS = (
 )
 ANNOTATION_FIELDS = ("recording_id", "event_index", "event_time_s", "event_type", "labeler_id", "scorable")
 METHODS = ("peak", "acf")
+RESULT_FIELDS = (
+    "run_id", "recording_id", "dataset_role", "source_type", "condition", "target_added_snr_db",
+    "achieved_added_snr_db", "noise_seed", "method", "analysis_start_s", "analysis_end_s", "reference_bpm",
+    "estimated_bpm", "absolute_error_bpm", "status", "reason", "candidate_count", "tp", "fp", "fn",
+    "precision", "recall", "f1", "config_id", "notes",
+)
+
+
+class AnalysisWindowError(ValueError):
+    """The decoded WAV and the annotated interval do not agree."""
 
 
 def _json_config(settings):
@@ -245,7 +265,7 @@ def score_recording(recording, annotations, analysis, frozen, *, input_error=Non
             raise ValueError("This analysis did not use the frozen DSP settings.")
         tolerance = protocol["window_rounding_s"]
         if abs(analysis["analysis_start_s"] - start) > tolerance or abs(analysis["analysis_end_s"] - end) > tolerance:
-            raise ValueError("The recording and analysis intervals differ. Check the WAV duration and reference window.")
+            raise AnalysisWindowError("The recording and analysis intervals differ. Check the WAV duration and reference window.")
         predictions = [float(time) for time in analysis["peak_times_s"] if start <= time < end]
     if scorable:
         actual = [event["event_time_s"] for event in central if event["scorable"]]
@@ -314,10 +334,182 @@ def summarize_rates(rows):
             "valid_reference_count": sum(methods["peak"]["reference_bpm"] is not None for methods in clips.values())}
 
 
+def white_noise(size, recording_id, seed):
+    """Use one reproducible noise direction per recording and trial seed."""
+    identifier = recording_id.encode("utf-8")
+    sequence = np.random.SeedSequence([seed, len(identifier), *identifier])
+    return np.random.Generator(np.random.PCG64(sequence)).standard_normal(size)
+
+
+def mix_added_noise(source, noise, window, target_db, tolerance_db):
+    """Mix in float and measure achieved SNR in the central source-rate window."""
+    signal_slice = source[window]
+    noise_slice = noise[window]
+    if not signal_slice.size or not noise_slice.size:
+        raise ValueError("The SNR analysis window has no samples.")
+    with np.errstate(over="ignore", invalid="ignore"):
+        signal_power = float(np.mean(signal_slice**2))
+        noise_power = float(np.mean(noise_slice**2))
+    if not all(isfinite(power) and power > 0 for power in (signal_power, noise_power)):
+        raise ValueError("Added SNR requires nonzero, finite source and noise power in the analysis window.")
+    ratio = 10 ** (target_db / 10)
+    scale = sqrt(signal_power / ratio) / sqrt(noise_power)
+    mixture = source + scale * noise
+    measured_power = float(np.mean((mixture[window] - signal_slice)**2))
+    if not np.isfinite(mixture).all() or not isfinite(measured_power) or measured_power <= 0:
+        raise ValueError("The added noise could not be measured at the requested SNR.")
+    achieved_db = 10 * (log10(signal_power) - log10(measured_power))
+    if abs(achieved_db - target_db) > tolerance_db:
+        raise ValueError(f"Achieved SNR {achieved_db:.6f} dB is outside the tolerance for {target_db:g} dB.")
+    return mixture, achieved_db
+
+
+def run_experiment(recordings, annotations, frozen):
+    """Run the original and every scheduled noise trial for a single cohort."""
+    if not recordings:
+        raise ValueError("Select at least one recording for evaluation.")
+    cohort = {(recording["dataset_role"], recording["source_type"]) for recording in recordings}
+    if len(cohort) != 1 or len({recording["recording_id"] for recording in recordings}) != len(recordings):
+        raise ValueError("Choose unique recordings from a single dataset role and source type.")
+    if frozen["dsp"] != _json_config(AUDIO_CONFIG):
+        raise ValueError("Current DSP defaults differ from the frozen evaluation configuration.")
+
+    noise_settings = frozen["noise"]
+    schedule = [(None, None)] + [(seed, snr) for seed in noise_settings["seeds"]
+                                for snr in noise_settings["added_snr_db"]]
+    run_id = uuid4().hex[:12]
+    rows = []
+    for recording in recordings:
+        recording_id = recording["recording_id"]
+        manual_events = annotations.get(recording_id, ())
+        source_error = None
+        try:
+            with recording["wav_path"].open("rb") as handle:
+                decoded = read_wav(handle.read(frozen["dsp"]["max_upload_bytes"] + 1))
+            if abs(decoded["duration_s"] - recording["duration_s"]) > frozen["labels"]["window_rounding_s"]:
+                raise ValueError("The WAV duration differs from the recording table.")
+        except (OSError, ValueError) as error:
+            source_error = f"Could not use the WAV for {recording_id}: {error}"
+
+        previous_seed = None
+        for seed, target_db in schedule:
+            achieved_db = None
+            if source_error is None:
+                try:
+                    if seed is None:
+                        trial_audio = decoded
+                    else:
+                        if previous_seed is None:
+                            sample_rate = decoded["source_sample_rate"]
+                            source = decoded["original_audio"].mean(axis=1)
+                            source -= source.mean()
+                            window = slice(ceil(recording["analysis_start_s"] * sample_rate),
+                                           ceil(recording["analysis_end_s"] * sample_rate))
+                        if seed != previous_seed:
+                            direction = white_noise(len(source), recording_id, seed)
+                            previous_seed = seed
+                        mixture, achieved_db = mix_added_noise(source, direction, window, target_db,
+                                                               noise_settings["snr_tolerance_db"])
+                        # Pass the float mixture directly through the usual resampler and filters.
+                        trial_audio = {"original_audio": mixture[:, None],
+                                       "source_sample_rate": sample_rate, "subtype": "FLOAT"}
+                    analysis = analyze_audio(prepare_audio(trial_audio))
+                except ValueError as error:
+                    trial_rows = score_recording(recording, manual_events, None, frozen, input_error=str(error))
+                else:
+                    try:
+                        trial_rows = score_recording(recording, manual_events, analysis, frozen)
+                    except AnalysisWindowError as error:
+                        trial_rows = score_recording(recording, manual_events, None, frozen, input_error=str(error))
+            else:
+                trial_rows = score_recording(recording, manual_events, None, frozen, input_error=source_error)
+
+            condition = "original" if seed is None else "added_white_noise"
+            for row in trial_rows:
+                row.update(run_id=run_id, condition=condition, noise_seed=seed,
+                           target_added_snr_db=target_db, achieved_added_snr_db=achieved_db)
+                rows.append(row)
+    return rows
+
+
+def _recording_mae(rows):
+    errors = defaultdict(list)
+    for row in rows:
+        if row["absolute_error_bpm"] is not None:
+            errors[row["recording_id"]].append(row["absolute_error_bpm"])
+    return (sum(map(len, errors.values())), len(errors),
+            fmean(fmean(values) for values in errors.values()) if errors else None)
+
+
+def summarize_experiment(rows):
+    """Average seeds within each recording, then compare recordings equally."""
+    conditions = defaultdict(dict)
+    cohorts = set()
+    for row in rows:
+        cohorts.add((row["run_id"], row["dataset_role"], row["source_type"], row["config_id"]))
+        trials = conditions[(row["condition"], row["target_added_snr_db"])]
+        methods = trials.setdefault((row["recording_id"], row["noise_seed"]), {})
+        if row["method"] not in METHODS or row["method"] in methods:
+            raise ValueError("Each trial needs one peak result and one ACF result.")
+        methods[row["method"]] = row
+    if len(cohorts) > 1:
+        raise ValueError("Summarize one run and cohort at a time.")
+
+    summary = []
+    for (condition, snr), trials in conditions.items():
+        if any(set(trial) != set(METHODS) for trial in trials.values()):
+            raise ValueError("Both method rows are required for each trial.")
+        paired = [trial for trial in trials.values()
+                  if all(trial[method]["absolute_error_bpm"] is not None for method in METHODS)]
+        run_id, role, source_type, config_id = next(iter(cohorts))
+        for method in METHODS:
+            estimates = [trial[method] for trial in trials.values()]
+            valid = [row for row in estimates if row["estimated_bpm"] is not None]
+            n_errors, n_recordings, mae = _recording_mae(estimates)
+            n_paired, n_paired_recordings, paired_mae = _recording_mae(trial[method] for trial in paired)
+            summary.append({
+                "run_id": run_id, "dataset_role": role, "source_type": source_type, "config_id": config_id,
+                "condition": condition, "target_added_snr_db": snr, "method": method,
+                "recording_count": len({row["recording_id"] for row in estimates}),
+                "recordings_with_reference": len({row["recording_id"] for row in estimates
+                                                  if row["reference_bpm"] is not None}),
+                "attempted_trials": len(estimates), "valid_estimates": len(valid),
+                "recordings_with_estimate": len({row["recording_id"] for row in valid}),
+                "coverage": len(valid) / len(estimates), "n_errors": n_errors,
+                "recordings_with_error": n_recordings, "mae_bpm": mae, "paired_trials": n_paired,
+                "paired_recordings": n_paired_recordings, "paired_mae_bpm": paired_mae,
+            })
+    return summary
+
+
+def csv_text(rows, fields):
+    output = StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=fields)
+    writer.writeheader()
+    writer.writerows(rows)
+    return output.getvalue()
+
+
+def experiment_manifest(rows, frozen):
+    """Save the run identity and environment beside the downloadable results."""
+    first = rows[0]
+    clips = [row for row in rows if row["condition"] == "original" and row["method"] == "peak"]
+    return {
+        "run_id": first["run_id"], "saved_at_utc": datetime.now(timezone.utc).isoformat(),
+        "dataset_role": first["dataset_role"], "source_type": first["source_type"],
+        "recordings": [{key: row[key] for key in ("recording_id", "analysis_start_s", "analysis_end_s")}
+                       for row in clips],
+        "environment": {"python": python_version()} | {
+            name: version(name) for name in ("numpy", "scipy", "soundfile", "streamlit", "matplotlib")
+        },
+        "configuration": frozen,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description="Validate recording and annotation CSVs for F2.")
-    parser.add_argument("--recordings", type=Path, default=PROJECT_ROOT / "data" / "recordings.csv")
-    parser.add_argument("--annotations", type=Path, default=PROJECT_ROOT / "data" / "annotations.csv")
+    parser.add_argument("--recordings", type=Path, default=RECORDINGS_CSV)
+    parser.add_argument("--annotations", type=Path, default=ANNOTATIONS_CSV)
     args = parser.parse_args()
     try:
         frozen = load_frozen_config()

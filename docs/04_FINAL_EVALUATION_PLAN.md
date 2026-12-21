@@ -19,7 +19,7 @@ The evaluation baseline is `f2-baseline-v1`, saved on 21 December 2026 with the 
 3. For `event_timestamps`, put one event per full cycle in [annotations.csv](../data/annotations.csv) before viewing predicted peaks. Use one event type for the clip and positive increasing indices. At least three consecutive events in the interval are needed for a timestamp-based BPM. If a gap is known, preserve it in the indices and use a reliable timed count if available.
 4. For `timed_count`, count full cycles over the entire declared window and enter both the positive whole-cycle count and that window's duration. Example arithmetic for a 60 s clip with 15 complete cycles in its 50 s window gives `60 × 15 ÷ 50 = 18 BPM`. Leave both fields blank while waiting for the reference.
 5. Enter `false` for `event_labels_scorable` when you have only a timed count or no comparable burst-maximum series. With `inhale_start`, consistent full-cycle timestamps may still support BPM. Mark individual uncertain burst maxima `scorable=false`. The scorer leaves peak-event metrics blank for a clip with an uncertain in-window burst maximum or gaps in its event series. This avoids counting peaks in incompletely labeled regions as false positives. Use timestamps for rate only if full-cycle counting is still reliable.
-6. Run `python evaluation.py` in the project environment to validate the two CSVs. This checks inventory and event fields without reading WAV bytes. File decoding and per-trial results are part of F3. The working CSVs currently have headers only.
+6. Run `python evaluation.py` in the project environment to validate the two CSVs. This checks inventory and event fields. The F3 Evaluation tab reads the WAVs and produces per-trial results. The working CSVs currently have headers only.
 
 ## Reference events and rate
 
@@ -69,7 +69,7 @@ For event metrics, provide per-clip values and optionally pooled TP/FP/FN totals
 
 Evaluate the original-recording condition separately, then add white Gaussian noise at SNR values 20, 10, 5, 0, and minus 5 dB.
 
-Use 3 fixed seeds, for example 11, 22, and 33. For each recording, generate an independent seeded noise sequence. Reuse its direction across SNR levels by scaling it, which gives a paired severity comparison. Both estimators must receive the exact same noisy audio for each trial.
+Use seeds 11, 22, and 33. The app combines each seed with the recording ID to create an independent deterministic PCG64 sequence per clip and seed. It reuses each sequence across SNR levels by scaling it, and analyzes the same mixture once for both estimators. Levels, seeds, and achieved SNR tolerance are in the [frozen settings](final-evaluation-config.json).
 
 Mix noise into mono, DC-removed source audio at its source sample rate before resampling and filtering. Calculate reference signal power over the central evaluation interval and scale the noise using that same interval:
 
@@ -79,7 +79,7 @@ Mix noise into mono, DC-removed source audio at its source sample rate before re
 - scale factor = sqrt(target noise power / Pn).
 - mixture = source + scale factor times noise.
 
-Guard zero power. Verify achieved added-noise SNR numerically from the clean source and added noise components. Do not peak-normalize the source and mixture separately or clip the noisy mixture before processing. If playback needs attenuation, create a separate playback copy.
+The runner rejects zero or nonfinite power and verifies achieved SNR within 0.000001 dB. It measures the added component as the floating-point mixture minus the source over the same interval, before resampling and filtering. The mixture goes directly into DSP as floating-point samples, preserving samples above full scale. The original WAV stays available for playback.
 
 Real recordings already contain unknown noise. Therefore this is added-noise SNR relative to the original recording, not a known true clean-breathing SNR. White-noise results also do not establish robustness to speech, fan noise, or microphone handling.
 
@@ -94,9 +94,15 @@ These are planned counts. Actual counts must reflect the available data and excl
 
 Save the configuration snapshot, source recording IDs, analysis intervals, seeds, package versions, per-trial rows, summaries, and figures. Per-trial rows should include both the target and achieved added-noise SNR. The original condition has no seed and no numeric added-noise SNR; do not encode it as 0 dB.
 
+## Run and save the study
+
+Open the Streamlit **Evaluation** tab. Select the real **Evaluation** recording set and choose the held-out clips, then click **Run original and noise sweep**. The **Development** recording set runs independently for pilot checks. Synthetic entries stay out of the real-recording tab. Each selected clip produces 32 method rows from one original and 15 noisy signals.
+
+The result view shows original rates and errors, the added-SNR MAE and coverage chart, and a condition table with trial and recording denominators. Open **Attempted trials and event scores** to inspect individual estimates, peak-event scores, and failure reasons. Download the trial CSV, summary CSV, chart PNG, and settings JSON together. They share a run ID. The settings JSON records recording IDs, analysis intervals, seeds, DSP settings, and actual package versions.
+
 ## Aggregation and figures
 
-For each method and SNR, average errors over valid seeds within each recording, then summarize across recordings with equal recording weight. Report the count of valid seeds and recordings. Compute coverage across all eligible trials. For paired comparison, use trials where both methods are valid.
+For each method and SNR, average errors over valid seeds within each recording, then summarize across recordings with equal recording weight. Report the count of valid trials and recordings. Coverage is available estimates divided by selected attempts for that method and condition. Failed reads and unusable signals stay visible in this denominator with a reason. Paired MAE uses trials with a manual reference and an available estimate from both methods.
 
 Produce:
 1. An original-recording table with reference and both estimates/errors.
