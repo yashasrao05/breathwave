@@ -1,10 +1,10 @@
-"""M3 engineering cases and failure checks, separate from real-data validation."""
+"""Peak detection, autocorrelation, and quality checks on engineering inputs."""
 
 import unittest
 
 import numpy as np
 
-from dsp import AUDIO_CONFIG, analyze_audio, detect_cycles, prepare_audio, read_wav
+from dsp import AUDIO_CONFIG, analyze_audio, detect_cycles, estimate_autocorrelation, prepare_audio, read_wav
 from test_audio import tone, wav_bytes
 from test_processing import modulated_tone
 
@@ -33,6 +33,8 @@ class EstimationTests(unittest.TestCase):
                 result = analyze_audio(prepare_audio(recording))
                 self.assertEqual(result["rate_status"], "provisional")
                 self.assertLessEqual(abs(result["peak_bpm"] - bpm), 2)
+                self.assertLessEqual(abs(result["acf_bpm"] - bpm), 2)
+                self.assertEqual(result["quality_level"], "High")
                 self.assertGreaterEqual(result["candidate_count"], 3)
                 self.assertTrue(result["analysis_mask"][result["peak_indices"]].all())
                 np.testing.assert_array_equal(result["peak_times_s"], result["envelope_time_s"][result["peak_indices"]])
@@ -61,6 +63,8 @@ class EstimationTests(unittest.TestCase):
     def test_constant_carrier_and_silence_cannot_supply_bpm(self):
         result = analyze_audio(prepare_audio(read_wav(wav_bytes(tone(), 16000))))
         self.assertIsNone(result["peak_bpm"])
+        self.assertIsNone(result["acf_bpm"])
+        self.assertEqual(result["quality_level"], "Low")
         self.assertEqual(result["candidate_count"], 0)
         self.assertIn("variation", result["rate_reason"])
         with self.assertRaisesRegex(ValueError, "No usable sound"):
@@ -81,6 +85,42 @@ class EstimationTests(unittest.TestCase):
         result = analyze_audio(prepare_audio(read_wav(wav_bytes(samples, 16000))))
         self.assertEqual(result["rate_status"], "provisional")
         self.assertGreater(result["peak_bpm"], 22)
+        self.assertAlmostEqual(result["acf_bpm"], 24, delta=1)
+        self.assertEqual(result["quality_level"], "High")
+
+    def test_autocorrelation_search_includes_both_lag_boundaries(self):
+        for period_samples in (25, 200):
+            with self.subTest(period_samples=period_samples):
+                rhythm = np.zeros(1000)
+                rhythm[::period_samples] = 1
+                result = estimate_autocorrelation(rhythm, 20, (0.1, 0.8))
+                self.assertAlmostEqual(result["acf_lag_s"], period_samples / 20)
+                self.assertAlmostEqual(result["acf_values"][0], 1)
+
+    def test_short_slow_signal_can_return_acf_without_a_peak_rate(self):
+        samples = modulated_tone(0.125, duration=30)
+        result = analyze_audio(prepare_audio(read_wav(wav_bytes(samples, 16000))))
+        self.assertIsNone(result["peak_bpm"])
+        self.assertAlmostEqual(result["acf_bpm"], 7.5, delta=0.5)
+        self.assertIsNone(result["method_difference_bpm"])
+        self.assertEqual(result["quality_level"], "Low")
+
+    def test_weak_noise_periodicity_is_flagged(self):
+        samples = np.random.default_rng(0).normal(0, 0.1, 60 * 16000)
+        result = analyze_audio(prepare_audio(read_wav(wav_bytes(samples, 16000))))
+        self.assertLess(result["acf_strength"], AUDIO_CONFIG["weak_acf_strength"])
+        self.assertEqual(result["quality_level"], "Low")
+        self.assertIn("weak periodicity", result["quality_reason"])
+
+    def test_pcm_clipping_lowers_quality_with_otherwise_matching_rates(self):
+        samples = 8 * modulated_tone(0.3)
+        pcm = analyze_audio(prepare_audio(read_wav(wav_bytes(samples, 16000, subtype="PCM_16"))))
+        self.assertLess(pcm["method_difference_bpm"], 2)
+        self.assertGreater(pcm["near_full_scale_fraction"], AUDIO_CONFIG["pcm_clipping_fraction"])
+        self.assertEqual(pcm["quality_level"], "Low")
+        self.assertIn("clipping", pcm["quality_reason"])
+        floating = prepare_audio(read_wav(wav_bytes(samples, 16000)))
+        self.assertIsNone(floating["near_full_scale_fraction"])
 
     def test_prominence_override_is_recorded_without_changing_defaults(self):
         prepared = prepare_audio(read_wav(wav_bytes(modulated_tone(0.3), 16000)))

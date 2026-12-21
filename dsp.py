@@ -1,4 +1,4 @@
-"""Audio preparation, envelopes, and candidate peak rates, independent of Streamlit."""
+"""Audio preparation, envelope-based rate estimation, and signal quality."""
 
 from io import BytesIO
 from math import gcd
@@ -25,7 +25,18 @@ AUDIO_CONFIG = {
     "min_cycle_markers": 3,
     "flat_envelope_fraction": 0.01,
     "interval_cv_warning": 0.2,
+    "min_acf_periods": 3,
+    "weak_acf_strength": 0.3,
+    "strong_acf_strength": 0.5,
+    "high_quality_difference_bpm": 2.0,
+    "low_quality_difference_bpm": 4.0,
+    "pcm_near_full_scale": 0.99,
+    "pcm_clipping_fraction": 0.01,
 }
+
+
+class InsufficientSignalError(ValueError):
+    """The WAV is valid but lacks usable audio energy."""
 
 
 def read_wav(audio_bytes):
@@ -74,14 +85,15 @@ def read_wav(audio_bytes):
 
 def prepare_audio(recording):
     """Average channels, remove DC, and resample without peak normalization."""
-    mono = recording["original_audio"].mean(axis=1)
+    original = recording["original_audio"]
+    mono = original.mean(axis=1)
     dc_offset = float(mono.mean())
     centered = mono - dc_offset
     rms = float(np.sqrt(np.mean(centered**2)))
     if not np.isfinite(rms):
         raise ValueError("The sample amplitudes cannot be processed. Export a new WAV file.")
     if rms <= AUDIO_CONFIG["silence_rms"]:
-        raise ValueError(
+        raise InsufficientSignalError(
             "No usable sound remains after channel averaging and DC removal. "
             "Check the microphone and record again in a quiet room."
         )
@@ -97,7 +109,12 @@ def prepare_audio(recording):
     if not np.isfinite(prepared).all():
         raise ValueError("Audio preparation failed. Try exporting a new WAV file.")
     if float(np.sqrt(np.mean(prepared**2))) <= AUDIO_CONFIG["silence_rms"]:
-        raise ValueError("No usable sound remains at 16000 Hz. Try another recording.")
+        raise InsufficientSignalError("No usable sound remains at 16000 Hz. Try another recording.")
+
+    near_full_scale_fraction = None
+    if recording.get("subtype", "").startswith("PCM_"):
+        near_full_scale = np.count_nonzero(np.abs(original) >= AUDIO_CONFIG["pcm_near_full_scale"])
+        near_full_scale_fraction = float(near_full_scale / original.size)
 
     return {
         "status": "prepared",
@@ -107,6 +124,7 @@ def prepare_audio(recording):
         "dc_offset": dc_offset,
         "source_rms_after_dc": rms,
         "resampled": source_rate != target_rate,
+        "near_full_scale_fraction": near_full_scale_fraction,
     }
 
 
@@ -150,7 +168,7 @@ def rms_envelope(samples, sample_rate, window_s, hop_s):
 
 
 def analyze_audio(prepared, prominence_fraction=None):
-    """Filter the full clip, extract RMS, then detect central candidate cycles."""
+    """Extract the central rhythm, estimate its rate two ways, and assess quality."""
     config = AUDIO_CONFIG.copy()
     if prominence_fraction is not None:
         if not np.isfinite(prominence_fraction) or not 0 < prominence_fraction <= 1:
@@ -178,7 +196,7 @@ def analyze_audio(prepared, prominence_fraction=None):
         raise ValueError("Not enough audio remains after excluding the first and last five seconds.")
     central_rms = rms[mask]
     if float(np.sqrt(np.mean(filtered**2))) <= config["silence_rms"]:
-        raise ValueError("No usable sound remains in the audio filter band. Try another recording.")
+        raise InsufficientSignalError("No usable sound remains in the audio filter band. Try another recording.")
     warnings = []
     span = float(np.percentile(central_rms, 95) - np.percentile(central_rms, 5))
     flat_envelope = span <= max(
@@ -204,8 +222,13 @@ def analyze_audio(prepared, prominence_fraction=None):
         "analysis_mask": mask,
         "warnings": warnings,
         "flat_envelope": flat_envelope,
+        "near_full_scale_fraction": prepared.get("near_full_scale_fraction"),
     }
     analysis.update(detect_cycles(analysis))
+    analysis.update(estimate_autocorrelation(
+        rhythm[mask], envelope_rate, config["envelope_band_hz"], flat_envelope
+    ))
+    analysis.update(assess_signal_quality(analysis))
     if analysis["interval_cv"] is not None and analysis["interval_cv"] > config["interval_cv_warning"]:
         analysis["warnings"].append(
             "Candidate intervals vary substantially. Missed bursts, duplicate bursts, or irregular "
@@ -284,3 +307,93 @@ def detect_cycles(analysis):
         "rate_reason": f"Based on {len(peaks)} candidate markers and {len(intervals)} intervals.",
     })
     return result
+
+
+def estimate_autocorrelation(rhythm, sample_rate, band_hz, flat_envelope=False):
+    """Estimate a period using only the central filtered envelope and lag limits."""
+    rhythm = np.asarray(rhythm, dtype=float)
+    if rhythm.ndim != 1 or not np.isfinite(rhythm).all():
+        raise ValueError("Autocorrelation needs finite, one-dimensional envelope samples.")
+    result = {
+        "acf_lags_s": np.empty(0),
+        "acf_values": np.empty(0),
+        "acf_lag_s": None,
+        "acf_strength": None,
+        "acf_bpm": None,
+        "acf_reason": "Insufficient envelope variation for autocorrelation.",
+    }
+    if rhythm.size < 3 or flat_envelope or np.ptp(rhythm) <= np.finfo(float).eps:
+        return result
+
+    centered = rhythm - rhythm.mean()
+    # At 20 Hz the envelope is short. Direct correlation keeps the calculation readable.
+    correlation = np.correlate(centered, centered, mode="full")[len(centered) - 1:]
+    energy = correlation[0]
+    if not np.isfinite(energy) or energy <= 0:
+        return result
+
+    low_hz, high_hz = band_hz
+    min_lag = int(np.ceil(sample_rate / high_hz))
+    max_lag = int(np.floor(sample_rate / low_hz))
+    # Include the neighbors outside the search range to test peaks at its endpoints.
+    values = correlation[:max_lag + 2] / energy
+    lags = np.arange(len(values)) / sample_rate
+    result.update(acf_lags_s=lags, acf_values=values)
+    maxima, _ = find_peaks(values)
+    candidates = maxima[(maxima >= min_lag) & (maxima <= max_lag) & (values[maxima] > 0)]
+    if not candidates.size:
+        result["acf_reason"] = "No positive autocorrelation peak was found in the allowed lag range."
+        return result
+
+    best = candidates[np.argmax(values[candidates])]
+    lag_seconds = float(lags[best])
+    result.update(
+        acf_lag_s=lag_seconds,
+        acf_strength=float(values[best]),
+        acf_bpm=60 / lag_seconds,
+        acf_reason="Strongest positive autocorrelation peak in the allowed lag range.",
+    )
+    return result
+
+
+def assess_signal_quality(analysis):
+    """Classify evidence for regular cycles using the shared heuristic thresholds."""
+    config = analysis["config"]
+    peak_bpm, acf_bpm = analysis["peak_bpm"], analysis["acf_bpm"]
+    lag = analysis["acf_lag_s"]
+    strength = analysis["acf_strength"]
+    duration = analysis["analysis_end_s"] - analysis["analysis_start_s"]
+    periods = duration / lag if lag is not None else None
+    difference = abs(peak_bpm - acf_bpm) if peak_bpm is not None and acf_bpm is not None else None
+    near_full_scale = analysis["near_full_scale_fraction"]
+
+    if near_full_scale is not None and near_full_scale >= config["pcm_clipping_fraction"]:
+        level, reason = "Low", "Many PCM samples are near full scale, which suggests clipping."
+    elif difference is None:
+        level, reason = "Low", "At least one method could not estimate a rate."
+    elif periods < config["min_acf_periods"]:
+        level = "Low"
+        reason = f"The analyzed window covers fewer than {config['min_acf_periods']} periods at the selected lag."
+    elif strength < config["weak_acf_strength"]:
+        level, reason = "Low", "The selected autocorrelation peak shows weak periodicity."
+    elif difference > config["low_quality_difference_bpm"]:
+        level = "Low"
+        reason = f"The two estimates differ by more than {config['low_quality_difference_bpm']:g} BPM."
+    else:
+        concerns = []
+        if analysis["interval_cv"] > config["interval_cv_warning"]:
+            concerns.append("Candidate intervals vary.")
+        if strength < config["strong_acf_strength"]:
+            concerns.append("The autocorrelation peak is moderate.")
+        if difference > config["high_quality_difference_bpm"]:
+            concerns.append("The estimates differ by more than the High quality threshold.")
+        if concerns:
+            level, reason = "Medium", " ".join(concerns)
+        else:
+            level, reason = "High", "The methods agree, candidate intervals are regular, and periodicity is strong."
+    return {
+        "quality_level": level,
+        "quality_reason": reason,
+        "acf_periods": periods,
+        "method_difference_bpm": difference,
+    }

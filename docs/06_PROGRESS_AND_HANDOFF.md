@@ -6,18 +6,18 @@ Use this file as the state record between chats. Update it after each implementa
 
 | Field | State |
 | --- | --- |
-| Last updated | 27 November 2026 |
-| Active milestone | Midterm prototype |
-| Active stage | M5 software/demo preparation complete and reverified after M4 scope closure; stopped at midterm; real-recording pilot deferred |
+| Last updated | 21 December 2026 |
+| Active milestone | Final project |
+| Active stage | F1 implemented and verified on generated inputs. Real clips and manual counts are deferred. |
 | Documentation pack | Created |
-| Application code | M1–M3 pipeline implemented; M4 Save original WAV control added |
-| Real recordings | None available; user confirmed on 27 November 2026 |
-| Manual labels | None available; pilot guide and empty worksheet prepared |
-| GUI verification | M2/M3 browser evidence retained; M5 full suite includes six passing GUI checks; physical capture, audible playback, and browser file save pending |
-| DSP verification | Latest M5 audit: 31 tests pass in 15.850 s; all six generated demo results/settings match the preserved snapshot; real-recording validation pending |
+| Application code | Audio analysis, original WAV saving, peak and ACF rates, ACF plot, method difference, and signal quality. |
+| Real recordings | None found in the project on 21 December 2026 |
+| Manual labels | Annotation table and pilot worksheet are empty |
+| GUI verification | F1 side-by-side rates, quality, selected lag, and four figures verified in the browser. Pre-final WAV save round trip verified. Physical capture and audible playback pending. |
+| DSP verification | F1: 35 tests passed in 32.783 s. Peak outputs match the preserved midterm cases. Real-recording validation pending. |
 | Experimental results | Engineering sanity checks only; real-recording evaluation pending |
-| Next action | Use M5 presentation/demo materials; later resume deferred M4 with real clips and references, update acceptance evidence; await explicit F1 instruction |
-| Final-project phase | Planned; do not start before midterm review |
+| Next action | F2 implements reference labels, metrics, and the evaluation freeze. Collect pilot and evaluation WAVs with manual references when available. |
+| Final-project phase | F1 complete. F2–F5 pending. |
 
 ## Stage tracker
 
@@ -29,7 +29,7 @@ Use this file as the state record between chats. Update it after each implementa
 | M3 | Peak estimate and markers | Implemented and verified on engineering inputs | 31 tests pass; known-rate and stress results plus browser screenshots in docs/09_M3_VERIFICATION.md |
 | M4 | Pilot support and real-recording checks | Software/preparation complete under revised scope; real-data validation deferred | User authorized recordings later; save control, guide, and worksheet ready; no real pilot results |
 | M5 | Midterm checkpoint | Software/demo preparation complete and reverified; overall validation checkpoint partial | Six-slide content, demo runbook, acceptance audit, preserved snapshot; latest 31-test and launch checks pass |
-| F1 | ACF and quality | Not started | |
+| F1 | ACF and quality | Implemented and verified on engineering inputs | 35 tests pass, browser verified, engineering results below |
 | F2 | Labels, metrics, frozen protocol | Not started | |
 | F3 | Method comparison and SNR study | Not started | |
 | F4 | Optional synthetic mode | Not started | |
@@ -51,7 +51,9 @@ Shared AUDIO_CONFIG in dsp.py implements a 16000 Hz processing rate, minimum 800
 
 M2 adds the 100–2000 Hz audio band-pass and 0.1–0.8 Hz envelope band-pass, both Butterworth design N=2 using SOS forward-backward filtering. Each band-pass is fourth order per pass with effective response order eight. RMS uses 250 ms windows and a 50 ms hop, center timestamps, and a 20 Hz envelope rate. The full clip is filtered before a mask selects frame centers in [5 seconds, duration minus 5 seconds). Spectrogram display uses 512-sample Hann windows with 256-sample overlap.
 
-M3 adds find_peaks on the central filtered envelope with a default prominence fraction of 0.15 and minimum spacing of 1.25 seconds (25 samples). At least three markers are required; BPM is 60/median(intervals). Flat RMS, negligible rhythm variation, too few markers, or an out-of-range result produce unavailable BPM. Available results are provisional. The flat-envelope fraction is 0.01; interval CV above 0.2 adds a warning. Per-run configuration, marker times/prominences, intervals, and interval variability are retained. ACF, final quality scoring, and the SNR experiment remain unimplemented. Final evaluation settings are not frozen.
+M3 adds find_peaks on the central filtered envelope with a default prominence fraction of 0.15 and minimum spacing of 1.25 seconds (25 samples). At least three markers are required; BPM is 60/median(intervals). Flat RMS, negligible rhythm variation, too few markers, or an out-of-range result produce unavailable BPM. Available results are provisional. The flat-envelope fraction is 0.01; interval CV above 0.2 adds a warning. Per-run configuration, marker times/prominences, intervals, and interval variability are retained.
+
+F1 uses the strongest positive peak of the normalized, mean-removed envelope ACF at 1.25–10 s. Quality uses three periods, ACF thresholds of 0.3 and 0.5, method-difference thresholds of 2 and 4 BPM, interval CV of 0.2, and a possible clipping threshold of 1% of PCM samples at or above 0.99 full scale. The [blueprint](01_PROJECT_BLUEPRINT.md#signal-quality-indicator) records how the rules combine. Evaluation settings still need to be frozen.
 
 Tested environment: Windows, Python 3.12.10, Streamlit 1.67.0, NumPy 2.5.5, SciPy 1.18.1, Matplotlib 3.11.2, and SoundFile 0.14.0. A project-local .venv is installed; py launcher discovery failed, so Python 3.12 was invoked using its existing executable path during setup.
 
@@ -123,6 +125,31 @@ When code exists, record: audio band and N; filtering procedure; processing samp
 - Launch verification: the documented project environment started Streamlit at 127.0.0.1:8501; health returned HTTP 200 with body ok and the home page returned HTTP 200. The owned server was stopped after checking. A status-check command needed a variable-name correction; the app did not require a fix.
 - Visually reviewed the saved M3 rate-summary and cycle-marker screenshots. They remain readable and retain their original generated-input provenance; no new browser or physical-device verification is claimed. All 65 local links across 19 Markdown files resolve.
 - Scope outcome: M5 software/demo preparation is complete. Source code and DSP settings did not need changes. Real-data pilot results, physical microphone capture, audible playback, browser download completion, and individual contribution entries remain deferred or manual. The overall validation checkpoint stays partial. Rehearse using docs/13_MIDTERM_DEMO.md; resume its deferred-M4 prompt when recordings arrive. Stop here before F1.
+
+## Pre-final review on 21 December 2026
+
+- The midterm prototype launches and passes all 31 tests, and the six engineering cases reproduce the saved milestone results. The browser showed 17.9 BPM, 15 candidate markers, a 50-second analyzed interval, and all three figures for the generated 18 BPM input.
+- Browser WAV download and re-upload are verified. The downloaded WAV matched the uploaded bytes. The browser loaded the audio without a media error. Actual microphone capture and audible playback on the intended device still need a live check.
+- No real clips or populated reference, results, or contribution rows were found. The remaining pilot work includes manual references, app-versus-reference errors, and real-cycle inspection for duplicate or missed markers. Full acceptance remains partial. The pre-final review did not start F1. See [the evidence and remaining checks](14_M5_AUDIT.md#pre-final-review-21-december-2026).
+
+## F1 implementation on 21 December 2026
+
+- Added independent envelope autocorrelation with lags, strength, and BPM. The GUI shows both rates, their absolute difference, the selected lag and plot, and a heuristic quality rating with an explanation. Original peak results match the six saved M5 cases.
+- All 35 tests passed in 32.783 seconds. Python compilation and dependency checks passed. In the local browser the generated 18 BPM WAV showed 17.9 BPM for both methods, a 0.0 BPM difference, a 3.35-second selected lag with peak 0.93, High quality, and four plot figures.
+
+| Generated engineering case | Peak BPM | ACF BPM | Selected lag (s) | ACF peak | Quality |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 12 BPM | 12.00 | 12.00 | 5.00 | 0.901 | High |
+| 18 BPM | 17.91 | 17.91 | 3.35 | 0.931 | High |
+| 24 BPM | 24.00 | 24.00 | 2.50 | 0.951 | High |
+| Double burst with a 12 BPM full pattern | 24.00 | 24.00 | 2.50 | 0.907 | High |
+| Constant carrier | Unavailable | Unavailable | — | — | Low |
+| Silence | Unavailable | Unavailable | — | — | Low, rejected as insufficient sound |
+| White noise, seed 0 | 32.43 | 6.03 | 9.95 | 0.230 | Low |
+
+The double-burst case shows that agreement and strong periodicity can describe the wrong cycle. The white-noise case has no known periodic rate. Its candidate values remain visible with a Low rating. A short, slow generated case returned 7.59 BPM from ACF while the peak method was unavailable. A clipped PCM case returned two close estimates and received Low quality.
+
+Real recordings and manual counts are deferred as requested. The midterm reference files still hold the historical milestone, and labeled evaluation begins in F2.
 
 ## Stage update template
 

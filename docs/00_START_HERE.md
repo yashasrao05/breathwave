@@ -34,7 +34,7 @@ The immediate goal is a usable midterm prototype for a two-member student DSP pr
 
 The labels describe milestones, not marks or a percentage of implementation effort.
 
-**27 November status:** M1–M3 software, M4 software/preparation, and M5 presentation/demo preparation are complete. By explicit user instruction, the M4 real-recording pilot is deferred; the overall validation checkpoint remains partial. Start with [the M5 audit](14_M5_AUDIT.md) and [demo runbook](13_MIDTERM_DEMO.md) for the actual saved state. Deferred data and device checks must not be described as completed. Final-project features remain unstarted.
+**21 December status.** The midterm software and demo preparation are complete, and the real-recording pilot is deferred. F1 of the final phase adds the second rate estimator and signal quality. See the [current progress and handoff](06_PROGRESS_AND_HANDOFF.md) and the [midterm audit](14_M5_AUDIT.md).
 
 ## Two implementation sessions
 

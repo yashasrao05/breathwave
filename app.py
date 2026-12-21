@@ -1,4 +1,4 @@
-"""Streamlit respiration project GUI. M3: candidate peak-based BPM."""
+"""Streamlit GUI for peak-based and autocorrelation breathing-rate estimates."""
 
 from hashlib import sha256
 
@@ -10,7 +10,7 @@ import numpy as np
 import streamlit as st
 from scipy.signal import spectrogram
 
-from dsp import AUDIO_CONFIG, analyze_audio, prepare_audio, read_wav
+from dsp import AUDIO_CONFIG, InsufficientSignalError, analyze_audio, prepare_audio, read_wav
 
 
 def draw_waveform(axis, samples, sample_rate, title, color):
@@ -114,23 +114,33 @@ def show_signal_plots(recording, prepared, analysis):
 
 
 def show_rate_summary(analysis):
-    """Display provisional rates and unavailable results without substituting zero BPM."""
+    """Compare the provisional rates and explain the quality rating."""
     st.subheader("Candidate breathing rate")
-    bpm = analysis["peak_bpm"]
-    rate_column, count_column, duration_column = st.columns(3)
-    rate_column.metric("Peak BPM (provisional)", "Unavailable" if bpm is None else f"{bpm:.1f}")
+    peak_bpm, acf_bpm = analysis["peak_bpm"], analysis["acf_bpm"]
+    peak_column, acf_column, quality_column = st.columns(3)
+    peak_column.metric("Peak BPM (provisional)", "Unavailable" if peak_bpm is None else f"{peak_bpm:.1f}")
+    acf_column.metric("ACF BPM (provisional)", "Unavailable" if acf_bpm is None else f"{acf_bpm:.1f}")
+    quality_column.metric("Signal quality", analysis["quality_level"])
+    difference = analysis["method_difference_bpm"]
+    count_column, duration_column, difference_column = st.columns(3)
     count_column.metric("Candidate markers", analysis["candidate_count"])
     duration_column.metric("Analyzed duration", f"{analysis['analysis_end_s'] - analysis['analysis_start_s']:.1f} s")
-    if bpm is None:
-        st.warning(analysis["rate_reason"])
+    difference_column.metric("Rate difference", "Unavailable" if difference is None else f"{difference:.1f} BPM")
+    st.write(analysis["quality_reason"])
+    st.caption("Signal quality uses heuristic rules. Both methods can agree on the same harmonic and still miscount full breaths.")
+    if peak_bpm is None:
+        st.warning(f"Peak detection: {analysis['rate_reason']}")
+    if acf_bpm is None:
+        st.warning(f"Autocorrelation: {analysis['acf_reason']}")
     else:
-        st.warning(
-            "Provisional estimate: inhalation and exhalation may create separate sound bursts. "
-            "Check the markers against manually observed full breathing cycles."
-        )
-        st.caption(analysis["rate_reason"])
+        st.caption(f"Selected ACF lag: {analysis['acf_lag_s']:.2f} s. "
+                   f"Normalized peak: {analysis['acf_strength']:.2f}. "
+                   f"Periods in window: {analysis['acf_periods']:.1f}.")
+    if peak_bpm is not None:
+        st.caption("Inhalation and exhalation can create separate peaks. Compare markers with full breathing cycles.")
     with st.expander("Cycle detection details"):
         st.write(f"Status: {analysis['rate_status']}")
+        st.write(analysis["rate_reason"])
         st.write(f"Minimum marker spacing: {analysis['min_peak_spacing_s']:g} seconds")
         st.write(f"Prominence fraction: {analysis['config']['peak_prominence_fraction']:.2f}")
         if analysis["prominence_threshold"] is not None:
@@ -142,12 +152,36 @@ def show_rate_summary(analysis):
             st.write("Candidate times (s): " + ", ".join(f"{time:.3f}" for time in analysis["peak_times_s"]))
 
 
+def show_autocorrelation(analysis):
+    """Plot lag against normalized correlation and mark the selected peak."""
+    st.subheader("Envelope autocorrelation (ACF)")
+    lags, values = analysis["acf_lags_s"], analysis["acf_values"]
+    if not lags.size:
+        st.caption(analysis["acf_reason"])
+        return
+
+    low_hz, high_hz = analysis["config"]["envelope_band_hz"]
+    figure, axis = plt.subplots(figsize=(9, 3.2), layout="constrained")
+    axis.axvspan(1 / high_hz, 1 / low_hz, color="#0f766e", alpha=0.1, label="Lag search range")
+    axis.axhline(0, color="gray", linewidth=0.7)
+    axis.plot(lags, values, color="#0f766e", linewidth=1.5)
+    lag = analysis["acf_lag_s"]
+    if lag is not None:
+        axis.scatter(lag, analysis["acf_strength"], color="#c2410c", zorder=3, label=f"Selected lag: {lag:.2f} s")
+    axis.set(xlabel="Lag (s)", ylabel="Normalized autocorrelation", xlim=(0, lags[-1]), ylim=(-1.05, 1.05))
+    axis.grid(alpha=0.2)
+    axis.legend(loc="lower right", fontsize=8)
+    st.pyplot(figure)
+    plt.close(figure)
+    st.caption("The ACF compares the central filtered envelope with shifted copies of itself. BPM is 60 divided by the selected lag in seconds.")
+
+
 def main():
     st.set_page_config(page_title="Respiration Rate Estimator", page_icon="🎙️", layout="centered")
     st.title("Respiration Rate Estimator")
     st.caption("An educational audio and digital signal processing project.")
     st.write("Record or upload a breathing sample to begin.")
-    st.info("Explore the signal plots and a provisional peak-based breathing rate. Check candidate markers against full breathing cycles.")
+    st.info("Compare provisional breathing rates from peak detection and autocorrelation. Check candidate markers against full breathing cycles.")
 
     with st.expander("Recording tips and supported files"):
         st.write(
@@ -215,6 +249,8 @@ def main():
                 analysis = analyze_audio(prepared, prominence_fraction=prominence_fraction)
                 st.session_state["prepared_audio"] = prepared
                 st.session_state["analysis"] = analysis
+        except InsufficientSignalError as error:
+            st.error(f"Signal quality: Low. {error}")
         except ValueError as error:
             st.error(str(error))
 
@@ -231,12 +267,18 @@ def main():
             st.write(f"Removed DC offset: {prepared['dc_offset']:+.6f}")
             st.write("Resampled: " + ("Yes" if prepared["resampled"] else "Not needed"))
             st.caption(f"Processing sample rate: {AUDIO_CONFIG['sample_rate']:,} Hz")
+            fraction = prepared["near_full_scale_fraction"]
+            if fraction is not None:
+                st.write(f"Original PCM samples near full scale: {fraction:.2%}")
+            else:
+                st.caption("The clipping check applies to bounded PCM WAV samples.")
         analysis = st.session_state.get("analysis")
         if analysis is not None:
             show_rate_summary(analysis)
             for warning in analysis["warnings"]:
                 st.warning(warning)
             show_signal_plots(recording, prepared, analysis)
+            show_autocorrelation(analysis)
 
     st.caption("Educational demonstration only. Not a medical diagnostic tool.")
 

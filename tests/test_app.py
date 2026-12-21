@@ -44,10 +44,13 @@ class AppTests(unittest.TestCase):
         self.assertEqual(app.success[0].value, "Audio filtered and envelope extracted successfully.")
         self.assertEqual(app.session_state["prepared_audio"]["sample_rate"], 16000)
         self.assertEqual(app.session_state["analysis"]["envelope_sample_rate"], 20)
-        self.assertEqual(len(app.get("image")), 3)
+        self.assertEqual(len(app.get("image")), 4)
         self.assertAlmostEqual(app.session_state["analysis"]["peak_bpm"], 18, delta=2)
         metrics = {metric.label: metric.value for metric in app.metric}
         self.assertNotEqual(metrics["Peak BPM (provisional)"], "Unavailable")
+        self.assertNotEqual(metrics["ACF BPM (provisional)"], "Unavailable")
+        self.assertEqual(metrics["Signal quality"], "High")
+        self.assertIn("BPM", metrics["Rate difference"])
         self.assertGreaterEqual(int(metrics["Candidate markers"]), 3)
         previous_rate = app.session_state["analysis"]["peak_bpm"]
         app.download_button[0].click().run(timeout=30)
@@ -68,6 +71,7 @@ class AppTests(unittest.TestCase):
         app.button[0].click().run(timeout=30)
         self.assertEqual(len(app.exception), 0)
         self.assertIn("No usable sound", app.error[0].value)
+        self.assertIn("Signal quality: Low", app.error[0].value)
         self.assertEqual(len(app.success), 0)
 
     def test_recording_widget_accepts_staged_wav(self):
@@ -81,6 +85,9 @@ class AppTests(unittest.TestCase):
         self.assertEqual(app.success[0].value, "Audio filtered and envelope extracted successfully.")
         metrics = {metric.label: metric.value for metric in app.metric}
         self.assertEqual(metrics["Peak BPM (provisional)"], "Unavailable")
+        self.assertEqual(metrics["ACF BPM (provisional)"], "Unavailable")
+        self.assertEqual(metrics["Signal quality"], "Low")
+        self.assertEqual(metrics["Rate difference"], "Unavailable")
         self.assertEqual(metrics["Candidate markers"], "0")
 
     def test_detection_setting_change_clears_previous_estimate(self):

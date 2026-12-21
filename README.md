@@ -1,14 +1,14 @@
 # Respiration Rate Estimator
 
-Build a student-level Streamlit GUI that estimates respiration rate from recorded audio using a transparent DSP pipeline. The immediate goal is a working midterm prototype. Continue to the final project only after the midterm checkpoint is reviewed.
+This student project uses a Streamlit GUI to estimate respiration rate from recorded audio with a DSP pipeline that can be inspected step by step.
 
 **Prepared:** 23 November 2026. **Working midterm target:** 28 November 2026, based on the latest planning discussion. The originally pasted announcement lists 24 October 2026; confirm the actual final submission date separately.
 
-**Current state:** M5 midterm preparation is complete with real-recording validation deferred by user instruction. The overall validation checkpoint remains partial. The app supports WAV upload, microphone recording controls, playback, saving original audio, preparation, filtering, plots, candidate markers, and a provisional peak-based BPM. Autocorrelation and the noise study remain for the final-project phase.
+**Current state.** F1 adds independent autocorrelation, a comparison of the two provisional rates, and Low, Medium, or High signal quality. The real-recording pilot and manual counts are deferred. The noise study and labeled evaluation are later stages.
 
 **M4 status:** software and preparation complete under the revised scope agreed on 27 November 2026; real-recording validation deferred until recordings are supplied. The app offers **Save original WAV**, and the collection guide and worksheet are ready. No real-recording accuracy is claimed.
 
-**Midterm materials:** [six-slide presentation content](docs/12_MIDTERM_PRESENTATION.md), [demo runbook](docs/13_MIDTERM_DEMO.md), and [M5 acceptance audit](docs/14_M5_AUDIT.md). Actual member contributions, microphone capture, and audible playback still need manual evidence. Development is stopped at the midterm; no final-stage features were added.
+**Midterm materials.** Actual member contributions, microphone capture, and audible playback still need manual evidence. See the [six-slide presentation content](docs/12_MIDTERM_PRESENTATION.md), [demo runbook](docs/13_MIDTERM_DEMO.md), and [M5 acceptance audit](docs/14_M5_AUDIT.md).
 
 To prepare repeatable generated demo inputs, run:
 
@@ -43,8 +43,8 @@ Open [the local app](http://localhost:8501) if the browser does not open automat
 2. Provide 30 to 120 seconds of audio, preferably around 60 seconds. Use mono or stereo WAV with a sample rate of at least 8000 Hz, up to 50 MB.
 3. Inspect the original duration, sample rate, channels, and playback.
    Use **Save original WAV** to download the original input, and rename each take before starting another recording.
-4. Click **Analyze audio** to run the pipeline and obtain a provisional peak-based BPM, candidate count, and analyzed duration. Unusable estimates appear as **Unavailable** with a reason.
-5. Inspect the waveforms, spectrogram, and envelope with candidate markers. Gray waveform/envelope margins mark the first and last five seconds, excluded from cycle detection.
+4. Click **Analyze audio** to compare the provisional peak and ACF rates. The app shows their difference, signal quality, candidate count, and analyzed duration. Unusable estimates appear as **Unavailable** with a reason.
+5. Inspect the waveforms, spectrogram, envelope with candidate markers, and ACF plot with its selected lag. Gray waveform and envelope margins mark the first and last five seconds excluded from rate estimation.
 6. Open **Filter and envelope settings** to see the actual cutoffs, filter design, RMS window/hop, and envelope sample rate.
 7. Inspect **Cycle detection details** for marker times, actual prominence threshold, median interval, and interval variability. **Detection settings** offers a prominence-fraction slider for pilot tuning; changing it clears the previous result until you analyze again.
 
@@ -53,6 +53,8 @@ Changing or removing the input clears the previous preparation result. Original 
 M2 uses a 100–2000 Hz Butterworth audio band-pass, RMS windows of 250 ms every 50 ms, and a 0.1–0.8 Hz Butterworth envelope band-pass at 20 Hz. Both bands use SciPy design N=2 with SOS forward-backward filtering: fourth order per pass and effective response order eight. These are initial choices for pilot testing. The full clip is filtered before the central interval is selected. A warning appears for nearly constant RMS envelopes, since filtering edges can otherwise resemble a slow pattern.
 
 M3 uses a minimum marker spacing of 1.25 seconds and an initial prominence threshold of 0.15 times the central filtered envelope's 95th-to-5th percentile span. At least three candidate markers are required. BPM is 60 divided by the median interval; out-of-range results are not clamped. Flat RMS envelopes do not supply a BPM. Rates remain provisional because separate inhalation and exhalation bursts can cause double counting. Do not automatically halve outputs or tune a separate setting using each clip's reference rate.
+
+F1 searches the normalized autocorrelation for the strongest positive local peak at lags from 1.25 to 10 seconds. ACF BPM is 60 divided by that lag. Signal quality uses periodicity, the number of periods in the window, peak interval consistency, method agreement, and potential clipping in PCM audio. Both estimators can agree on the same harmonic and miscount full breaths. The [blueprint](docs/01_PROJECT_BLUEPRINT.md#signal-quality-indicator) details the rules.
 
 The microphone works through the browser. Use localhost for the local demo. Microphone permission, actual capture, and audible playback must be checked on the demo device. The app keeps the current audio in the running session and does not save recordings to a data folder automatically.
 
@@ -77,12 +79,12 @@ These checks use generated audio for engineering validation. They do not establi
 
 [M3 verification](docs/09_M3_VERIFICATION.md) records the current 31 passing tests, known-rate results, unavailable cases, the double-burst limitation, and browser screenshots. These engineering checks do not replace the real-recording pilot.
 
-The M4 save-control change was checked with the six GUI tests and Python syntax compilation. Saving retained the current analysis in AppTest. Actual microphone capture, browser file saving, and real-data validation remain manual checks.
+Browser upload, download, and re-upload were verified with a generated WAV. The microphone recording path and audible playback still need checks on the intended device. The F1 suite includes 35 tests. See the [F1 results and verification](docs/06_PROGRESS_AND_HANDOFF.md#f1-implementation-on-21-december-2026).
 
 ## Source files
 
 - [app.py](app.py): Streamlit input, playback, settings, provisional rate summary, and signal plots with candidate markers.
-- [dsp.py](dsp.py): shared configuration, preparation, SOS filtering, RMS extraction, cycle candidates, and interval-based BPM.
+- [dsp.py](dsp.py) contains the shared configuration, audio and envelope processing, both rate estimators, and signal-quality rules.
 - [requirements.txt](requirements.txt): application dependencies.
 - [tests](tests/): audio preparation, filtering, envelope, peak-rate, and GUI regression checks.
 

@@ -4,6 +4,8 @@ Implement a compact offline audio-analysis app. A complete recording is processe
 
 M4 collection support adds Save original WAV, serving the original input bytes. Pilot collection and comparison instructions are ready, but no real recordings or manually checked pilot results exist yet. No DSP defaults have been changed during M4 preparation.
 
+F1 adds independent autocorrelation and a heuristic signal-quality rating. Both estimators use the same central filtered envelope. See the progress file for generated-input checks and pending real-data validation.
+
 ## Initial settings
 
 | Setting | Starting value | Reason and qualification |
@@ -74,26 +76,26 @@ M3 reports all available estimates as provisional. The GUI offers a prominence-f
 
 The existing M2 flat-RMS heuristic (central percentile span at most 1% of median RMS) now prevents reporting an estimate from that degenerate envelope. With usable variation, candidate times, prominences, intervals, and interval coefficient of variation are retained. A coefficient above 0.2 triggers an interval-variability warning, not a confidence score. A two-burst engineering pattern can yield a doubled estimate even with regular intervals; no automatic division by two is applied. This must be examined with manual full-cycle references in M4.
 
-## Autocorrelation baseline for the final project
+## Autocorrelation estimator
 
-Use the same central filtered envelope and remove its mean. Compute its autocorrelation and normalize by the zero-lag energy. Handle zero energy explicitly.
+Subtract the mean of the central filtered envelope to obtain `x`. At lag `k`, divide the sum of `x[n] * x[n+k]` over overlapping samples by `sum(x[n]**2)`. This gives 1 at zero lag when the envelope has usable energy. A flat RMS envelope, negligible filtered variation, or zero energy leaves the rate unavailable.
 
 Search positive local maxima only at lags corresponding to 1.25 to 10 seconds. Exclude zero lag. Select the strongest positive local maximum in that interval and calculate BPM_acf = 60 / lag_seconds. If there is no valid positive maximum, return unavailable.
 
 Keep this estimator independent of the peak-based BPM and all reference labels. Show the selected lag on the ACF plot. Document its susceptibility to harmonics and multiple-period peaks. A peak at twice the true period or half the true period is a possible failure, not a reason to insert a reference-driven correction.
 
-For quality reporting, note whether the analyzed duration contains at least three periods at the selected lag. A short window can still yield a mathematical peak without supporting a reliable estimate.
+The app reports the selected lag, its normalized peak value, and analyzed duration divided by lag. A short window can yield a mathematical peak and receive Low quality because it covers fewer than three periods. Finite overlap can favor shorter lags because the sum uses fewer sample products at longer lags.
 
-## Signal-quality indicator for the final project
+## Signal-quality indicator
 
 Use Low, Medium, or High with a brief reason. It is a documented heuristic, not a probability of correctness.
 
-Start with these provisional rules:
-- Low: silent or clipped input, insufficient cycles, a method unavailable, weak ACF periodicity below 0.3, or method disagreement greater than 4 BPM.
-- High: both methods valid, at least three ACF periods in the window, interval coefficient of variation at most 0.2, selected normalized ACF peak at least 0.5, and method difference at most 2 BPM.
-- Medium: valid results that satisfy neither rule.
+The implemented rules run in this order:
+- **Low** for no usable sound, possible PCM clipping, an unavailable method, fewer than three ACF periods, a selected ACF peak below 0.3, or a method difference above 4 BPM.
+- **High** when the Low checks pass, the peak interval coefficient of variation is at most 0.2, the selected ACF peak is at least 0.5, and the method difference is at most 2 BPM.
+- **Medium** for the remaining cases with two available estimates.
 
-Evaluate Low first. Define clipping on unnormalized decoded samples; use a documented threshold such as at least 1% of samples near full scale for bounded PCM input. For floating-point WAV, record the amplitude convention and avoid unsupported clipping claims.
+For bounded PCM, possible clipping means at least 1% of all original channel samples have absolute amplitude at or above 0.99 on the decoded full-scale range. This is a near-full-scale warning. Floating-point and other WAV subtypes skip that check because their decoded values may follow a different amplitude convention. Thresholds live in `AUDIO_CONFIG` in `dsp.py`.
 
 These thresholds must be reviewed on development clips and frozen before testing. Agreement can occur when both methods are wrong. The pilot cannot calibrate a confidence probability.
 
@@ -107,7 +109,7 @@ Use one analysis page for the midterm:
 - Waveform, spectrogram, and raw RMS plus filtered rhythm with markers.
 - A small settings expander for pilot tuning and an explanation of the two frequency bands.
 
-Add an Evaluation tab in the final project for labeled clips, method comparison, SNR sweep, a table, and CSV download. Add the ACF estimate and quality indicator to the analysis view.
+The F1 analysis view also shows the ACF rate, absolute rate difference, selected lag, quality and its reason, and a plot marking the lag search range and selected peak. The final Evaluation tab is planned for labeled clips, method comparison, SNR results, and CSV download.
 
 Every plot needs a descriptive title, units, and a readable time axis. Spectrogram frequency is acoustic frequency in Hz; the rhythm plot time axis is seconds. Downsample only plotted waveform points if needed; do not accidentally decimate the analysis signal.
 

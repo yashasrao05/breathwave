@@ -22,7 +22,7 @@ Open `http://localhost:8501`. For first-time setup or moving to another computer
 5. Open Filter and envelope settings and Cycle detection details. Explain BPM = 60 / 3.35 s ≈ 17.91. Explain why a marker remains a candidate full-cycle event.
 6. Upload `engineering-double-burst-12bpm.wav` and analyze at the same defaults. Expect **24 BPM**, although the full pattern repeats at **12 BPM**. Explain the unresolved possibility of counting separate inhale/exhale bursts.
 7. If time permits, analyze `engineering-constant-carrier.wav` to show Unavailable or `engineering-silence.wav` to show rejection. Do not represent either result as zero BPM.
-8. Show the Record audio control and Save original WAV option if an input is present. State that physical recording and downloaded-file verification are separate pending checks. Finish with remaining work from slide 6.
+8. Show the Record audio control and Save original WAV option if an input is present. The generated upload was downloaded and re-uploaded successfully in the 21 December review. Still check microphone capture and audible playback on the intended machine. Finish with remaining work from slide 6.
 
 ## Fallback
 
@@ -37,7 +37,7 @@ If the local app cannot start during the presentation, show the saved M2/M3 scre
 - [ ] Save original WAV, locate the downloaded file, rename it, and re-upload it successfully.
 - [ ] Confirm both members' actual contribution entries before claiming individual ownership.
 
-The automated recording-widget test stages WAV bytes; it does not satisfy the physical microphone checklist.
+The automated recording-widget test stages WAV bytes. Use a physical microphone for the capture check. The browser save/re-upload check passed for a generated file during the 21 December review. Repeat it with a microphone take to check the complete recording workflow. See the [review evidence](14_M5_AUDIT.md#pre-final-review-21-december-2026).
 
 ## Deferred real-recording task
 

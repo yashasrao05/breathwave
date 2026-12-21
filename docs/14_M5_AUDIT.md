@@ -67,3 +67,21 @@ Tested environment remains Windows, Python 3.12.10, Streamlit 1.67.0, NumPy 2.5.
 No real breathing rate accuracy, event precision/recall/F1, ACF comparison, confidence/quality score, or SNR robustness result exists. Regular candidate intervals do not prove full-cycle detection; the stress case doubles the intended full-pattern rate. Acoustic cutoffs, margins, and prominence remain starting choices. No automatic halving or reference-driven correction is used.
 
 M5 preparation stops here. Resume deferred M4 when recordings are available, then update this audit and the presentation with actual evidence. Individual contributions and demo-device checks can also be added later, before claiming completion of those items. Final-project implementation F1–F5 requires a separate explicit user instruction. The original M5 snapshot must remain available after later changes.
+
+## Pre-final review, 21 December 2026
+
+The midterm software and demo materials are ready. **Overall midterm acceptance remains partial.** The November evidence above is retained as the milestone record.
+
+- All 31 automated tests passed in 28.340 seconds. Dependency and Python compilation checks passed. All six generated cases and settings matched the original milestone snapshot.
+- In the live browser, the generated 18 BPM WAV loaded with no media error and displayed 17.9 provisional BPM, 15 candidate markers, a 50-second analyzed interval, and the waveform, spectrogram, and envelope figures.
+- **Save original WAV** produced a download with the same SHA-256 hash as the upload. The app accepted the downloaded WAV on re-upload. This verifies the generated-upload save path in the tested browser.
+- The generated double-burst case still returns 24 BPM for a pattern that repeats at 12 BPM. Inspect real candidate markers before drawing conclusions about full-cycle counting or changing settings.
+
+| Outstanding item | Evidence needed |
+| --- | --- |
+| Real-recording pilot and rate errors | At least two WAVs with recording conditions and independent full-cycle timestamps or timed counts over the app's analysis interval. Record reference and estimated BPM, absolute error or unavailable reason, and marker count in the pilot worksheet. |
+| Real-cycle inspection | Review at least one real clip for separate inhale/exhale peaks and missed cycles. Describe what the markers show and retain any difficult result. |
+| Live device verification | Record a take using the intended microphone, listen to uploaded and recorded playback, then save and re-upload the microphone take. Browser loading of the generated sample has been verified. |
+| Individual contributions | Add each member's actual tasks and evidence to the contribution log. The current template contains zero entries. |
+
+The workspace contained no real recordings or populated label, result, or contribution tables. Autocorrelation, heuristic signal quality, quantitative method comparison, and the SNR study belong to the final phase. F1 software can proceed while recordings are collected once the user requests that phase. The real-data evaluation depends on recordings and labels.
