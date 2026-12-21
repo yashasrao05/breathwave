@@ -2,7 +2,7 @@
 
 An audio digital signal processing (DSP) web application for contactless respiration-rate estimation from recorded breathing sounds using Python, Streamlit, NumPy, SciPy, Matplotlib and SoundFile.
 
-**Current stage.** The F3 Evaluation tab compares both methods on original WAVs and runs the controlled noise sweep. The workflow has been verified with generated audio. The real recordings and manual counts are deferred.
+**Current stage.** F4 adds an interactive Synthetic tab. The F3 Evaluation tab is ready for original-WAV comparisons and the controlled noise sweep when the real recordings and manual counts arrive.
 
 ## Features
 
@@ -16,6 +16,7 @@ An audio digital signal processing (DSP) web application for contactless respira
 - Candidate peak detection (`scipy.signal.find_peaks`) with an adjustable prominence fraction (`0.05`–`0.80`, default `0.15`), minimum 1.25 s peak spacing and median-interval BPM calculation.
 - Independent envelope autocorrelation, a lag plot, rate comparison, and a Low, Medium, or High signal-quality rating.
 - Evaluation for labeled real recordings with added-noise SNR trials, error and coverage charts, and downloadable results.
+- Synthetic WAV generation with a known rate, optional seeded noise, and a double-burst example that demonstrates harmonic errors.
 - Explicit handling of flat envelopes, insufficient markers, out-of-range rates and high interval variability, reporting `Unavailable` with diagnostic reasons rather than clamping or substituting zero BPM.
 - Automatic clearing of cached results whenever the audio source, uploaded/recorded audio or detection prominence setting changes.
 
@@ -86,6 +87,7 @@ app.py                         Streamlit web interface, state management, playba
 dsp.py                         Audio processing, both BPM estimators and signal quality
 evaluation.py                  Reference CSV validation, experiment runner and metrics
 evaluation_view.py             Evaluation tab, charts and downloads
+synthetic.py                   Repeatable synthetic WAV generation
 requirements.txt               Python runtime dependencies
 .streamlit/config.toml         Server upload limit (50 MiB) and light UI theme
 tools/prepare_midterm_demo.py  Deterministic acoustic test-signal generator and pipeline runner
@@ -140,6 +142,12 @@ Add original WAVs and manual references using the [recording table](data/recordi
 Both tables currently have headers only. Separate development takes from final evaluation takes and use a manual reference over the same central interval as the app. See the [frozen protocol and metric rules](docs/04_FINAL_EVALUATION_PLAN.md#f2-label-protocol) and [settings snapshot](docs/final-evaluation-config.json).
 
 After adding the recordings, open **Evaluation**, choose the **Evaluation** recording set and the clips to include, then click **Run original and noise sweep**. You can download the per-trial CSV, summary CSV, SNR chart, and run settings. Added SNR is measured relative to the original audio, which can already contain noise. See the [evaluation workflow](docs/04_FINAL_EVALUATION_PLAN.md#run-and-save-the-study).
+
+## Try the Synthetic tab
+
+Choose the pattern, known rate (6–48 BPM), and duration (30–120 s). Optionally add white noise from −5 to 30 dB using the fixed seed 11. Click **Generate and analyze synthetic audio** to see both estimates, their errors, and the signal plots. You can play or download the generated WAV.
+
+Try a 60-second single-burst signal at 18 BPM, then a clean double-burst signal at 12 BPM. On the checked setup, both methods estimate 17.9 BPM for the first and 24 BPM for the second. The second example shows how both methods can follow the stronger repetition within each full cycle. The Synthetic tab is for demonstration. The Evaluation tab uses real recordings from the inventory. See the [F4 checks](docs/06_PROGRESS_AND_HANDOFF.md#f4-implementation-on-21-december-2026).
 
 ## Generated test signals
 

@@ -12,6 +12,7 @@ from scipy.signal import spectrogram
 
 from dsp import AUDIO_CONFIG, InsufficientSignalError, analyze_audio, prepare_audio, read_wav
 from evaluation_view import show_evaluation
+from synthetic import CARRIER_HZ, SNR_RANGE_DB, SYNTHETIC_SEED, make_synthetic_wav
 
 
 def draw_waveform(axis, samples, sample_rate, title, color):
@@ -26,7 +27,7 @@ def draw_waveform(axis, samples, sample_rate, title, color):
     axis.grid(alpha=0.2)
 
 
-def show_signal_plots(recording, prepared, analysis):
+def show_signal_plots(recording, prepared, analysis, *, prefix=""):
     """Render acoustic and rhythm plots with separate frequency interpretations."""
     config = analysis["config"]
     audio_band = f"{config['audio_band_hz'][0]:g}–{config['audio_band_hz'][1]:g} Hz"
@@ -59,7 +60,7 @@ def show_signal_plots(recording, prepared, analysis):
             "These cutoffs are starting choices for pilot testing."
         )
 
-    st.subheader("Original and filtered waveforms")
+    st.subheader(f"{prefix}Original and filtered waveforms")
     figure, axes = plt.subplots(2, 1, figsize=(9, 4.8), sharex=True, layout="constrained")
     draw_waveform(axes[0], recording["original_audio"].mean(axis=1), recording["source_sample_rate"],
                   "Original waveform (mono channel average)", "#52667a")
@@ -72,7 +73,7 @@ def show_signal_plots(recording, prepared, analysis):
     st.pyplot(figure)
     plt.close(figure)
 
-    st.subheader("Audio spectrogram")
+    st.subheader(f"{prefix}Audio spectrogram")
     frequencies, times, power = spectrogram(
         prepared["audio"], fs=prepared["sample_rate"], window="hann",
         nperseg=512, noverlap=256, detrend=False, scaling="density", mode="psd"
@@ -88,7 +89,7 @@ def show_signal_plots(recording, prepared, analysis):
     plt.close(figure)
     st.caption("The spectrogram uses DC-removed, resampled audio before the analysis band-pass.")
 
-    st.subheader("RMS envelope and filtered rhythm")
+    st.subheader(f"{prefix}RMS envelope and filtered rhythm")
     figure, axes = plt.subplots(2, 1, figsize=(9, 4.8), sharex=True, layout="constrained")
     axes[0].plot(analysis["envelope_time_s"], analysis["rms"], color="#52667a", linewidth=1.2)
     axes[0].set(title="Short-time RMS of filtered audio", ylabel="RMS (input units)")
@@ -114,9 +115,9 @@ def show_signal_plots(recording, prepared, analysis):
     )
 
 
-def show_rate_summary(analysis):
+def show_rate_summary(analysis, *, prefix=""):
     """Compare the provisional rates and explain the quality rating."""
-    st.subheader("Candidate breathing rate")
+    st.subheader(f"{prefix}Candidate breathing rate")
     peak_bpm, acf_bpm = analysis["peak_bpm"], analysis["acf_bpm"]
     peak_column, acf_column, quality_column = st.columns(3)
     peak_column.metric("Peak BPM (provisional)", "Unavailable" if peak_bpm is None else f"{peak_bpm:.1f}")
@@ -153,9 +154,9 @@ def show_rate_summary(analysis):
             st.write("Candidate times (s): " + ", ".join(f"{time:.3f}" for time in analysis["peak_times_s"]))
 
 
-def show_autocorrelation(analysis):
+def show_autocorrelation(analysis, *, prefix=""):
     """Plot lag against normalized correlation and mark the selected peak."""
-    st.subheader("Envelope autocorrelation (ACF)")
+    st.subheader(f"{prefix}Envelope autocorrelation (ACF)")
     lags, values = analysis["acf_lags_s"], analysis["acf_values"]
     if not lags.size:
         st.caption(analysis["acf_reason"])
@@ -281,15 +282,82 @@ def show_analysis():
     st.caption("Educational demonstration only. Not a medical diagnostic tool.")
 
 
+def show_synthetic():
+    st.subheader("Synthetic breathing rhythm")
+    st.write(f"Try a {CARRIER_HZ} Hz tone whose volume follows a known breathing rate. "
+             "Compare the estimates as you change the pattern or add white noise.")
+    pattern = st.selectbox("Synthetic pattern", ("Single burst per cycle", "Double burst per cycle"))
+    double_burst = pattern == "Double burst per cycle"
+    if double_burst:
+        st.caption("Two strong bursts occur within each full cycle. Try 12 BPM without noise to see whether the methods count both bursts.")
+
+    low_hz, high_hz = AUDIO_CONFIG["envelope_band_hz"]
+    known_bpm = st.slider("Known synthetic rate (BPM)", int(60 * low_hz), int(60 * high_hz), 18)
+    duration = st.slider("Synthetic duration (s)", AUDIO_CONFIG["min_duration_s"],
+                         AUDIO_CONFIG["max_duration_s"], 60, step=5)
+    added_snr_db = None
+    if st.checkbox("Add white noise to synthetic audio"):
+        added_snr_db = st.slider("Synthetic added-noise SNR (dB)", *SNR_RANGE_DB, 10, step=5)
+        st.caption(f"Fixed noise seed {SYNTHETIC_SEED}. Lower SNR adds more noise.")
+
+    settings = (known_bpm, duration, added_snr_db, double_burst)
+    result = st.session_state.get("synthetic_result")
+    if result is not None and result["settings"] != settings:
+        st.session_state.pop("synthetic_result")
+        result = None
+    if st.button("Generate and analyze synthetic audio", type="primary"):
+        st.session_state.pop("synthetic_result", None)
+        result = None
+        try:
+            with st.spinner("Generating and analyzing the synthetic WAV..."):
+                wav, snr = make_synthetic_wav(known_bpm, duration, added_snr_db, double_burst=double_burst)
+                recording = read_wav(wav)
+                prepared = prepare_audio(recording)
+                analysis = analyze_audio(prepared)
+                result = {"settings": settings, "wav": wav, "snr": snr, "recording": recording,
+                          "prepared": prepared, "analysis": analysis}
+                st.session_state["synthetic_result"] = result
+        except ValueError as error:
+            st.error(f"Synthetic audio could not be analyzed. {error}")
+    if result is None:
+        return
+
+    st.subheader("Synthetic results")
+    st.caption("Generated audio with a known rate. Use Evaluation for the real-recording study.")
+    known, noise = st.columns(2)
+    known.metric("Known synthetic BPM", known_bpm)
+    snr_db = result["snr"]
+    noise.metric("Achieved added SNR", "No added noise" if snr_db is None else f"{snr_db:.1f} dB")
+    st.audio(result["wav"], format="audio/wav")
+    noise_name = "clean" if added_snr_db is None else f"{added_snr_db}db"
+    pattern_name = "double-burst" if double_burst else "single-burst"
+    st.download_button("Download synthetic WAV", result["wav"],
+                       f"synthetic-{pattern_name}-{known_bpm}bpm-{duration}s-{noise_name}.wav", "audio/wav")
+
+    analysis = result["analysis"]
+    show_rate_summary(analysis, prefix="Synthetic · ")
+    errors = []
+    for label, field in (("Peak", "peak_bpm"), ("ACF", "acf_bpm")):
+        estimate = analysis[field]
+        errors.append(f"{label} {abs(estimate - known_bpm):.2f} BPM" if estimate is not None else f"{label} unavailable")
+    st.write("Absolute error against the known synthetic rate · " + " · ".join(errors))
+    for warning in analysis["warnings"]:
+        st.warning(warning)
+    show_signal_plots(result["recording"], result["prepared"], analysis, prefix="Synthetic · ")
+    show_autocorrelation(analysis, prefix="Synthetic · ")
+
+
 def main():
     st.set_page_config(page_title="Respiration Rate Estimator", page_icon="🎙️", layout="centered")
     st.title("Respiration Rate Estimator")
     st.caption("An educational audio and digital signal processing project.")
-    analysis_tab, evaluation_tab = st.tabs(["Analyze", "Evaluation"])
+    analysis_tab, evaluation_tab, synthetic_tab = st.tabs(["Analyze", "Evaluation", "Synthetic"])
     with analysis_tab:
         show_analysis()
     with evaluation_tab:
         show_evaluation()
+    with synthetic_tab:
+        show_synthetic()
 
 
 if __name__ == "__main__":

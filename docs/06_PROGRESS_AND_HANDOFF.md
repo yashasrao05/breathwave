@@ -8,16 +8,16 @@ Use this file as the state record between chats. Update it after each implementa
 | --- | --- |
 | Last updated | 21 December 2026 |
 | Active milestone | Final project |
-| Active stage | F3 implemented and verified with generated audio. Real clips, manual counts, and real-data results are deferred. |
+| Active stage | F4 Synthetic tab implemented and verified. Real clips, manual counts, and real-data results are deferred. |
 | Documentation pack | Created |
-| Application code | Original audio analysis and saving, both rate estimators, and an Evaluation tab with SNR trials, summaries, plots, and downloads. |
+| Application code | Original audio analysis and saving, both rate estimators, a real Evaluation tab, and a separate Synthetic tab with known rates and seeded noise. |
 | Real recordings | None found in the project on 21 December 2026 |
 | Manual labels | Working recording and annotation CSVs contain headers only. The label protocol is frozen with `f2-baseline-v1`. |
-| GUI verification | Browser shows the Evaluation tab and its missing-recordings message. Generated results, charts, and download controls passed AppTest. Physical capture and audible playback pending. |
-| Verification | F3: 48 tests passed in 43.312 s. Identical trial results across two runs of the generated stereo fixture, with achieved SNR verified for every mixture. |
+| GUI verification | Clean and noisy synthetic examples ran in the browser. The player loaded the generated WAV and all four plots rendered. The real Evaluation tab was checked with its empty inventory during F3. Physical microphone capture and audible playback pending. |
+| Verification | F4: 51 tests passed in 64.794 s. Known rates and the double-burst case were checked, and identical settings reproduce the same WAV with the requested SNR. |
 | Experimental results | Engineering sanity checks only; real-recording evaluation pending |
-| Next action | Add the real WAVs and manual references later, then run the Evaluation tab and retain the four downloads. F4 is the optional synthetic demonstration stage. |
-| Final-project phase | F1–F3 software complete. Real F3 evaluation, F4, and F5 pending. |
+| Next action | F5 audit and final handoff. Add the real WAVs and manual references later, then run Evaluation and retain its four downloads. |
+| Final-project phase | F1–F4 software complete. Real F3 evaluation and F5 pending. |
 
 ## Stage tracker
 
@@ -32,7 +32,7 @@ Use this file as the state record between chats. Update it after each implementa
 | F1 | ACF and quality | Implemented and verified on engineering inputs | 35 tests pass, browser verified, engineering results below |
 | F2 | Labels, metrics, frozen protocol | Implemented and verified with test fixtures | CSV validation, both rate scores, peak-event metrics, and baseline `f2-baseline-v1` |
 | F3 | Method comparison and SNR study | Implemented and verified on test fixtures. Real-data study pending. | 48 tests pass, browser tab verified, deterministic SNR trials and exports checked |
-| F4 | Optional synthetic mode | Not started | |
+| F4 | Optional synthetic mode | Implemented and verified | Separate tab with known rates, noise, double-burst example, four plots, and WAV download |
 | F5 | Final audit and report | Not started | |
 
 ## Context audit on 24 November 2026
@@ -166,6 +166,14 @@ Real recordings and manual counts are deferred as requested. The midterm referen
 - The summary averages errors within recordings and then weights recordings equally. It includes coverage over attempted trials, error denominators, and paired MAE over trials with both rates and a reference. Missing files and zero-power inputs keep their result rows and reasons. One run uses one recording role and source type.
 - All 48 tests passed in 43.312 seconds. The generated stereo WAV produced 32 method rows across one original and 15 noisy signals, with identical results on rerun apart from the run ID. Every measured SNR matched its target within tolerance. Tests also checked the missing-file and zero-power exports, equal-weight aggregation, paired denominators, and results tables, plot, and download controls. The local Evaluation tab showed the empty real dataset in the browser. Dependency and compilation checks passed.
 - The real inventory and label table still contain zero data rows. The recorded trial checks are engineering tests. Real comparison tables and error-versus-SNR conclusions are pending until the labeled WAVs are supplied. The [study workflow](04_FINAL_EVALUATION_PLAN.md#run-and-save-the-study) records how to run and save results then. Work stops at F3 pending the next instruction.
+
+## F4 implementation on 21 December 2026
+
+- Added the **Synthetic** tab with known rate, clip duration, single- and double-burst patterns, and optional −5 to 30 dB white noise with a fixed seed of 11. It shows both provisional rates and their errors, quality, four diagnostic figures, and an audio player and synthetic WAV download.
+- `synthetic.py` generates an amplitude-modulated 700 Hz tone as a mono FLOAT WAV. The generated bytes go through the same loader, preprocessing, filters, and estimators as uploaded audio. Synthetic results use their own session state. The frozen real evaluation settings and inventory are preserved.
+- For full 60-second clean single-burst test clips at 12, 18, and 24 BPM, both methods returned 12.00, 17.91, and 24.00 BPM. The clean double-burst 12 BPM clip returned 24.00 BPM from both methods and High quality. A 45-second single-burst example at 18 BPM and −5 dB also returned 17.91 BPM from both methods. These are controlled demonstration cases.
+- All 51 tests passed in 64.794 seconds. Tests verified deterministic WAV bytes, achieved SNR using decoded samples, output labels and plots, and stale-result clearing. Browser verification showed 17.9 BPM from both methods for the default clean sample with audio loaded and four plots, then showed 10.0 dB achieved for the noisy run. Python compilation and dependency checks passed.
+- Real recordings and counts are still deferred. The validator reports zero recording and annotation rows. The real-data method comparison and SNR conclusions stay pending. F5 is the next stage.
 
 ## Stage update template
 

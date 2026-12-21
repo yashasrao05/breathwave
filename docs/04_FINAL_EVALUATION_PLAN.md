@@ -115,9 +115,9 @@ Show the original-condition baseline separately or as clearly labeled horizontal
 
 ## Synthetic mode
 
-Optional known rates: 12, 18, and 24 BPM. Generate an audible carrier or filtered-noise signal modulated at that full-cycle rate and pass it through the same pipeline. Keep a fixed seed and label synthetic rows distinctly. A double-burst condition is useful for explaining harmonic and cycle ambiguity.
+The **Synthetic** tab generates a 700 Hz carrier with amplitude modulation at a known rate of 6–48 BPM. For the double-burst pattern, the full pattern repeats at the selected BPM and the stronger amplitude component repeats twice per cycle. The tab shows the known rate, both estimates and their absolute errors, quality, and the signal plots.
 
-Use synthetic checks to verify implementation and known-rate behavior. Keep synthetic and real-data summaries separate.
+Optional white noise uses seed 11 and a target from −5 to 30 dB. The achieved SNR is measured after forming the float mixture, over the central interval. The generator applies common gain if playback needs headroom. The same generated FLOAT WAV is decoded, analyzed, played, and offered for download. The Synthetic tab does not add entries to the real dataset or evaluation summaries. Use its examples to demonstrate estimator behavior. Real-recording performance still requires the study above.
 
 ## Evaluation completion
 
