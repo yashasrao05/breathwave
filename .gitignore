@@ -1,9 +1,18 @@
+# Python environment and caches
 .venv/
 .cache/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Local Streamlit credentials
 .streamlit/secrets.toml
-data/midterm_engineering/*.wav
-docs/
-respiration-project-reference-pack.zip
+
+# Local recordings and generated audio
+/data/pilot/**/*.wav
+/data/midterm_engineering/**/*.wav
+
+# Local project and submission artifacts
+/docs/
+/output/
+/respiration-project-reference-pack.zip
