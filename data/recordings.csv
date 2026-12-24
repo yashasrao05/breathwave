@@ -1,1 +1,2 @@
 recording_id,participant_id,file_path,dataset_role,source_type,duration_s,pace_label,microphone_distance_cm,device,conditions,analysis_start_s,analysis_end_s,reference_method,manual_complete_cycles,reference_window_duration_s,event_labels_scorable,notes
+P1_take1,P1,data/pilot/P1_take1.wav,development,real,32.700,,,,,5.000,27.700,timed_count,8,22.700,false,Provisional manual spectrogram count of eight repeating burst pairs. Inhale and exhale phases unconfirmed.

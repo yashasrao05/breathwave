@@ -4,6 +4,8 @@ An audio digital signal processing (DSP) web application for contactless respira
 
 **Current stage.** The F5 software audit, report draft, and demo handoff are ready. The real-recording comparison and error-versus-SNR results still need the original WAVs and manual references. [Final audit](docs/17_FINAL_AUDIT.md)
 
+**Live demo.** [Breathwave on Streamlit Community Cloud](https://breathwave.streamlit.app/)
+
 ## Features
 
 - WAV file upload and browser-based microphone recording (`st.audio_input`), accepting mono or stereo WAV-family files (`WAV`, `WAVEX`, `RF64`) at 8,000 Hz or higher, 30–120 seconds long and up to 50 MiB.

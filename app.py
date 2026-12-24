@@ -189,7 +189,6 @@ def show_analysis():
             "Avoid talking or touching the microphone during the recording."
         )
         st.write("Supported: mono or stereo WAV, at least 8000 Hz, up to 50 MB.")
-        st.caption("Educational demonstration only. Not a medical diagnostic tool.")
 
     input_method = st.radio("Audio source", ["Upload WAV", "Record audio"], horizontal=True)
     if input_method == "Upload WAV":
@@ -279,7 +278,6 @@ def show_analysis():
             show_signal_plots(recording, prepared, analysis)
             show_autocorrelation(analysis)
 
-    st.caption("Educational demonstration only. Not a medical diagnostic tool.")
 
 
 def show_synthetic():
@@ -350,7 +348,6 @@ def show_synthetic():
 def main():
     st.set_page_config(page_title="Respiration Rate Estimator", page_icon="🎙️", layout="centered")
     st.title("Respiration Rate Estimator")
-    st.caption("An educational audio and digital signal processing project.")
     analysis_tab, evaluation_tab, synthetic_tab = st.tabs(["Analyze", "Evaluation", "Synthetic"])
     with analysis_tab:
         show_analysis()

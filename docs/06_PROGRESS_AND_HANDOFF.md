@@ -12,6 +12,7 @@ Use this file as the state record between chats. Update it after each implementa
 | Documentation pack | Created |
 | Application code | Original audio analysis and saving, both rate estimators, a real Evaluation tab, and a separate Synthetic tab with known rates and seeded noise. |
 | Real recordings | No real clips or populated inventory rows at F5. |
+| Live demo | [Breathwave](https://breathwave.streamlit.app/) opened without signing in. Both hosted estimators returned 17.9 BPM for the 18 BPM synthetic example. |
 | Manual labels | Working recording and annotation CSVs contain headers only. The label protocol is frozen with `f2-baseline-v1`. |
 | GUI verification | F5 browser audit checked a generated WAV, a silence error, and all three tabs. Physical microphone capture and audible playback are pending. |
 | Verification | Fresh Python 3.12.10 install and launch passed. All 51 tests passed in 31.722 s. Both environments replayed 64 trial rows, 12 summary rows, and the generated-audio tables. |

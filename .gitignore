@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 .streamlit/secrets.toml
 data/midterm_engineering/*.wav
+docs/
+respiration-project-reference-pack.zip

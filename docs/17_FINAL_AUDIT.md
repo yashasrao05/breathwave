@@ -20,12 +20,30 @@
 | Real individual contribution summary | Pending | The contribution log has no verified entries. Each member adds the work they personally performed. |
 | Midterm record | Preserved | The earlier presentation, audit, screenshots, and settings snapshot remain available. [M5 audit](14_M5_AUDIT.md) |
 
+## User-supplied recording and upload check
+
+The user reported a local record-and-upload test. The supplied PDF shows Analyze in upload mode with `P1_take1.wav`, its audio player, and the analysis plots. Reprocessing the matching local WAV reproduced the displayed result.
+
+| Check | Observed |
+| --- | --- |
+| Input | 32.7 s, 16 kHz, mono |
+| Analyzed window | 5.00–27.70 s |
+| Peak estimate | 30.4 BPM from 11 candidate markers |
+| Autocorrelation estimate | 23.1 BPM, selected lag 2.60 s |
+| Quality | Low, with a 7.3 BPM difference between methods |
+
+This is an upload and analysis check. The PDF shows the player but cannot establish that playback was audible. The recording inventory still has no measurement rows or manual reference counts, so the test does not establish the clip's true rate or either method's error.
+
 ## Saved deliverables
 
 - [Report draft](15_FINAL_REPORT_DRAFT.md) covers the DSP design, methods, quality rules, evaluation protocol and limitations.
 - [Demo and viva notes](16_FINAL_DEMO.md) give a sequence that works now and the changes to make when real results arrive.
 - [Generated-audio tables](final-audit/engineering-tables.md) are traceable to the [trial CSV](final-audit/engineering-trials.csv) and [summary CSV](final-audit/engineering-summary.csv). The [manifest](final-audit/engineering-manifest.json) records the generator inputs, fixed seeds, DSP values, and versions.
 - The two figures are the [forward-backward filter response](final-audit/filter-response.png) and the [generated-audio SNR and coverage chart](final-audit/engineering-snr.png).
+
+## Cloud deployment
+
+The live app opened in a signed-out browser. On the hosted Synthetic tab, both methods displayed 17.9 BPM for the default 18 BPM example. The hosted Evaluation tab showed an empty real-recording inventory. Use the live link for the demo and the local app for the real-recording study. [Breathwave on Streamlit Community Cloud](https://breathwave.streamlit.app/)
 
 ## Reproduce the engineering check
 
