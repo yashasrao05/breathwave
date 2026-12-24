@@ -1,7 +1,9 @@
 """GUI smoke checks; browser permission and real microphone capture are manual."""
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
@@ -13,6 +15,31 @@ APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
 
 
 class AppTests(unittest.TestCase):
+    def test_evaluation_only_lists_recordings_with_a_local_wav(self):
+        with TemporaryDirectory() as folder:
+            wav = Path(folder) / "pilot.wav"
+            recordings = {
+                "pilot": {"source_type": "real", "dataset_role": "development", "wav_path": wav},
+                "missing": {
+                    "source_type": "real", "dataset_role": "development",
+                    "wav_path": Path(folder) / "missing.wav",
+                },
+            }
+            annotations = {"pilot": [], "missing": []}
+            with patch("evaluation_view.load_dataset", return_value=(recordings, annotations)):
+                app = AppTest.from_string("from evaluation_view import show_evaluation\nshow_evaluation()")
+                app.run()
+                self.assertFalse(app.exception)
+                self.assertIn("available WAV files", app.info[0].value)
+                self.assertFalse(app.selectbox)
+
+                wav.write_bytes(wav_bytes(tone(), 16000, subtype="PCM_16"))
+                app.run()
+                app.selectbox[0].set_value("development").run()
+                self.assertFalse(app.exception)
+                self.assertEqual(app.multiselect[0].options, ["pilot"])
+                self.assertEqual(app.multiselect[0].value, ["pilot"])
+
     def test_upload_view_starts_without_input(self):
         app = AppTest.from_file(str(APP_PATH)).run(timeout=30)
         self.assertEqual(len(app.exception), 0)

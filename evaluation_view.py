@@ -110,9 +110,12 @@ def show_evaluation():
         st.error(f"Could not load the evaluation inputs. {error}")
         return
 
-    real = {key: row for key, row in recordings.items() if row["source_type"] == "real"}
+    real = {
+        key: row for key, row in recordings.items()
+        if row["source_type"] == "real" and row["wav_path"].is_file()
+    }
     if not real:
-        st.info("No real recordings are listed yet. Add WAV paths and manual references to the recording and annotation tables.")
+        st.info("No real recordings with available WAV files were found for evaluation.")
         st.caption("Use data/recordings.csv and data/annotations.csv to prepare the study.")
         return
 
