@@ -25,9 +25,14 @@ class SyntheticTests(unittest.TestCase):
     def test_fixed_seed_and_snr_on_the_decoded_audio(self):
         clean, _ = make_synthetic_wav(18, 45)
         noisy, snr = make_synthetic_wav(18, 45, -5)
-        self.assertEqual((noisy, snr), make_synthetic_wav(18, 45, -5))
+        repeated, repeated_snr = make_synthetic_wav(18, 45, -5)
+        self.assertEqual(snr, repeated_snr)
         clean_audio = read_wav(clean)["original_audio"][:, 0]
-        noisy_audio = read_wav(noisy)["original_audio"][:, 0]
+        noisy_recording = read_wav(noisy)
+        repeated_recording = read_wav(repeated)
+        self.assertEqual(noisy_recording["source_sample_rate"], repeated_recording["source_sample_rate"])
+        np.testing.assert_array_equal(noisy_recording["original_audio"], repeated_recording["original_audio"])
+        noisy_audio = noisy_recording["original_audio"][:, 0]
         centered = clean_audio - clean_audio.mean()
         central = slice(5 * 16000, 40 * 16000)
         signal_power = np.mean(centered[central]**2)
