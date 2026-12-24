@@ -1,12 +1,14 @@
-"""Generate repeatable acoustic examples for the Synthetic tab."""
+"""Generate repeatable acoustic examples for analysis and evaluation."""
 
 from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import soundfile as sf
 
 from dsp import AUDIO_CONFIG
-from evaluation import mix_added_noise, white_noise
+from evaluation import mix_added_noise, run_experiment, white_noise
 
 
 SYNTHETIC_SEED = 11
@@ -48,3 +50,28 @@ def make_synthetic_wav(known_bpm, duration_s, added_snr_db=None, *, double_burst
     with BytesIO() as wav:
         sf.write(wav, samples, rate, format="WAV", subtype="FLOAT")
         return wav.getvalue(), achieved_snr_db
+
+
+def run_synthetic_experiment(frozen, fixtures):
+    """Run the regular evaluation pipeline on fixtures with known cycle counts."""
+    margin = frozen["dsp"]["edge_margin_s"]
+    with TemporaryDirectory(prefix="respiration-synthetic-") as folder:
+        recordings = []
+        for fixture in fixtures:
+            duration = fixture["duration_s"]
+            end = duration - margin
+            window = end - margin
+            cycles = fixture["bpm"] * window / 60
+            if not cycles.is_integer():
+                raise ValueError("Synthetic fixtures need a whole number of cycles in the analysis window.")
+            wav, _ = make_synthetic_wav(fixture["bpm"], duration, double_burst=fixture["double_burst"])
+            path = Path(folder) / f"clip-{len(recordings) + 1}.wav"
+            path.write_bytes(wav)
+            recordings.append({
+                "recording_id": fixture["recording_id"], "dataset_role": "development", "source_type": "synthetic",
+                "wav_path": path, "duration_s": duration, "analysis_start_s": margin, "analysis_end_s": end,
+                "reference_method": "timed_count", "manual_complete_cycles": int(cycles),
+                "reference_window_duration_s": window, "event_labels_scorable": False,
+                "notes": "Known full-pattern cycles from generated modulation.",
+            })
+        return run_experiment(recordings, {}, frozen)

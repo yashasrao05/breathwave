@@ -133,10 +133,28 @@ show_experiment_results(st.session_state.rows, st.session_state.manifest)
         self.assertEqual(peak["paired_trials"], 2)
         self.assertEqual(peak["recordings_with_error"], 2)
 
-    def test_tab_explains_unavailable_data(self):
+    def test_synthetic_sweep_works_without_real_recordings(self):
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"))
         with patch("evaluation_view.load_dataset", return_value=({}, {})):
             app.run(timeout=30)
-        self.assertEqual(len(app.exception), 0)
-        self.assertTrue(any("No real recordings" in item.value for item in app.info))
-        self.assertEqual(len(app.dataframe), 0)
+            self.assertFalse(app.exception)
+            self.assertTrue(any("No real recordings" in item.value for item in app.info))
+            sweep = next(button for button in app.button if button.label == "Run synthetic SNR sweep")
+            sweep.click().run(timeout=45)
+            self.assertFalse(app.exception)
+            self.assertFalse(app.error)
+            result = app.session_state["synthetic_evaluation_result"]
+            rows = result["rows"]
+            self.assertEqual({row["source_type"] for row in rows}, {"synthetic"})
+            self.assertEqual({row["reference_bpm"] for row in rows}, {18})
+            self.assertEqual(len(rows), 32)
+            self.assertEqual({row["target_added_snr_db"] for row in rows}, {None, 20, 10, 5, 0, -5})
+            self.assertEqual({row["noise_seed"] for row in rows}, {None, 11, 22, 33})
+            self.assertTrue(all(row["estimated_bpm"] is not None for row in rows))
+            self.assertEqual(len(app.dataframe), 3)
+            self.assertEqual(len(app.download_button), 4)
+            self.assertNotIn("evaluation_result", app.session_state)
+
+            signal = next(radio for radio in app.radio if radio.label == "Demo signal")
+            signal.set_value(signal.options[1]).run(timeout=30)
+            self.assertNotIn("synthetic_evaluation_result", app.session_state)

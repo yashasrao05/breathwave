@@ -12,23 +12,32 @@ from evaluation import (
     ANNOTATIONS_CSV, RECORDINGS_CSV, RESULT_FIELDS, csv_text, experiment_manifest,
     load_dataset, load_frozen_config, run_experiment, summarize_experiment,
 )
+from synthetic import run_synthetic_experiment
 
 
 METHOD_LABELS = {"peak": "Peak detection", "acf": "Autocorrelation"}
+DEMO_SIGNALS = {
+    "18 BPM · Single burst per cycle": {
+        "recording_id": "demo-single-18", "bpm": 18, "duration_s": 60, "double_burst": False,
+    },
+    "12 BPM · Double burst per cycle": {
+        "recording_id": "demo-double-12", "bpm": 12, "duration_s": 60, "double_burst": True,
+    },
+}
 
 
-def original_comparison(rows):
+def original_comparison(rows, reference_label="Manual BPM"):
     clips = {}
     for row in rows:
         if row["condition"] == "original":
             clip = clips.setdefault(row["recording_id"], {
-                "Recording": row["recording_id"], "Manual BPM": row["reference_bpm"],
+                "Recording": row["recording_id"], reference_label: row["reference_bpm"],
             })
             name = "Peak" if row["method"] == "peak" else "ACF"
             clip[f"{name} BPM"] = row["estimated_bpm"]
             clip[f"{name} error (BPM)"] = row["absolute_error_bpm"]
             clip[f"{name} status"] = row["status"]
-            if row["method"] == "peak":
+            if row["method"] == "peak" and row["source_type"] == "real":
                 clip["Peak event F1"] = row["f1"]
     return list(clips.values())
 
@@ -66,11 +75,13 @@ def snr_figure(summary):
 
 def show_experiment_results(rows, manifest):
     summary = summarize_experiment(rows)
+    synthetic = manifest["source_type"] == "synthetic"
+    reference_label = "Known BPM" if synthetic else "Manual BPM"
     st.caption(f"Run {manifest['run_id']} · {manifest['source_type'].capitalize()} · {manifest['dataset_role'].capitalize()}")
-    st.subheader("Original recordings")
-    st.dataframe(original_comparison(rows), hide_index=True)
+    st.subheader("Original synthetic signal" if synthetic else "Original recordings")
+    st.dataframe(original_comparison(rows, reference_label), hide_index=True)
     st.subheader("Error and estimate coverage")
-    st.caption("Mean absolute error (MAE) uses available manual references and estimates. "
+    st.caption("Mean absolute error (MAE) uses available reference rates and estimates. "
                "Each recording has equal weight after averaging its noise trials. Paired MAE uses the same trials for both methods.")
     figure = snr_figure(summary)
     figure.suptitle(f"Added-noise study · {manifest['source_type'].capitalize()} {manifest['dataset_role']} recordings")
@@ -100,11 +111,54 @@ def show_experiment_results(rows, manifest):
 
 
 def show_evaluation():
+    try:
+        frozen = load_frozen_config()
+    except (OSError, ValueError) as error:
+        st.error(f"Could not load the evaluation settings. {error}")
+        return
+
+    demo_tab, real_tab = st.tabs(["Synthetic demo", "Real recordings"])
+    with demo_tab:
+        show_synthetic_evaluation(frozen)
+    with real_tab:
+        show_real_evaluation(frozen)
+
+
+def show_synthetic_evaluation(frozen):
+    st.subheader("Run an SNR sweep on a known breathing rhythm")
+    st.write("Compare peak detection and autocorrelation on a generated 60-second signal. No upload is needed.")
+    signal = st.radio("Demo signal", list(DEMO_SIGNALS))
+    levels = ", ".join(map(str, frozen["noise"]["added_snr_db"]))
+    seed_count = len(frozen["noise"]["seeds"])
+    st.caption(f"Original signal plus {levels} dB added white noise, with {seed_count} trials per level.")
+    fixture = DEMO_SIGNALS[signal]
+    result = st.session_state.get("synthetic_evaluation_result")
+    if result is not None and result["selection"] != (signal, frozen):
+        st.session_state.pop("synthetic_evaluation_result", None)
+        result = None
+
+    if st.button("Run synthetic SNR sweep", type="primary"):
+        st.session_state.pop("synthetic_evaluation_result", None)
+        result = None
+        try:
+            with st.spinner("Running the synthetic noise sweep..."):
+                rows = run_synthetic_experiment(frozen, [fixture])
+                manifest = experiment_manifest(rows, frozen)
+                manifest["synthetic_fixture"] = fixture
+                result = {"selection": (signal, frozen), "rows": rows, "manifest": manifest}
+                st.session_state["synthetic_evaluation_result"] = result
+        except (OSError, ValueError) as error:
+            st.error(f"Could not run the synthetic sweep. {error}")
+
+    if result is not None:
+        show_experiment_results(result["rows"], result["manifest"])
+
+
+def show_real_evaluation(frozen):
     st.subheader("Compare methods on real recordings")
     st.write("Run both estimators on the original WAVs and on copies with controlled added white noise.")
     st.caption("Added SNR is relative to each source recording. Noise already in that recording is unknown.")
     try:
-        frozen = load_frozen_config()
         recordings, annotations = load_dataset(RECORDINGS_CSV, ANNOTATIONS_CSV, frozen=frozen)
     except (OSError, ValueError, csv.Error) as error:
         st.error(f"Could not load the evaluation inputs. {error}")

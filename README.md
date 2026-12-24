@@ -17,7 +17,7 @@ An audio digital signal processing (DSP) web application for contactless respira
 - Interactive diagnostic plots: min/max-binned original and filtered waveforms, input audio PSD spectrogram (512-sample Hann window, 256-sample overlap), and aligned raw RMS vs. signed filtered envelope with candidate cycle markers.
 - Candidate peak detection (`scipy.signal.find_peaks`) with an adjustable prominence fraction (`0.05`–`0.80`, default `0.15`), minimum 1.25 s peak spacing and median-interval BPM calculation.
 - Independent envelope autocorrelation, a lag plot, rate comparison, and a Low, Medium, or High signal-quality rating.
-- Evaluation for labeled real recordings with added-noise SNR trials, error and coverage charts, and downloadable results.
+- Evaluation with a hosted synthetic SNR sweep, a separate workflow for labeled real recordings, error and coverage charts, and downloadable results.
 - Synthetic WAV generation with a known rate, optional seeded noise, and a double-burst example that demonstrates harmonic errors.
 - Explicit handling of flat envelopes, insufficient markers, out-of-range rates and high interval variability, reporting `Unavailable` with diagnostic reasons rather than clamping or substituting zero BPM.
 - Automatic clearing of cached results whenever the audio source, uploaded/recorded audio or detection prominence setting changes.
@@ -143,13 +143,15 @@ Add original WAVs and manual references using the [recording table](data/recordi
 
 Separate development takes from final evaluation takes and use a manual reference over the same central interval as the app. See the [frozen settings](final-evaluation-config.json).
 
-After adding the recordings, open **Evaluation**, choose the **Evaluation** recording set and the clips to include, then click **Run original and noise sweep**. You can download the per-trial CSV, summary CSV, SNR chart, and run settings. Added SNR is measured relative to the original audio, which can already contain noise. See the [evaluation workflow](docs/04_FINAL_EVALUATION_PLAN.md#run-and-save-the-study).
+For an online demo, open **Evaluation → Synthetic demo**, choose the 18 BPM single-burst or 12 BPM double-burst signal, and click **Run synthetic SNR sweep**. The app generates the input and compares both methods on the original signal and at five added-noise levels with three trials per level.
+
+To evaluate real data, open **Evaluation → Real recordings**, select the recording set and clips, then click **Run original and noise sweep**. For the local pilot, select **Development**. Both workflows provide a trial CSV, summary CSV, SNR chart, and run settings. Added SNR is measured relative to the original audio, which can already contain noise.
 
 ## Try the Synthetic tab
 
 Choose the pattern, known rate (6–48 BPM), and duration (30–120 s). Optionally add white noise from −5 to 30 dB using the fixed seed 11. Click **Generate and analyze synthetic audio** to see both estimates, their errors, and the signal plots. You can play or download the generated WAV.
 
-Try a 60-second single-burst signal at 18 BPM, then a clean double-burst signal at 12 BPM. On the checked setup, both methods estimate 17.9 BPM for the first and 24 BPM for the second. The second example shows how both methods can follow the stronger repetition within each full cycle. The Synthetic tab is for demonstration. The Evaluation tab uses real recordings from the inventory. See the [F4 checks](docs/06_PROGRESS_AND_HANDOFF.md#f4-implementation-on-21-december-2026).
+Try a 60-second single-burst signal at 18 BPM, then a clean double-burst signal at 12 BPM. On the checked setup, both methods estimate 17.9 BPM for the first and 24 BPM for the second. The second example shows how both methods can follow the stronger repetition within each full cycle. Use the Synthetic tab to inspect one signal and its plots, or the Evaluation tab to run the full SNR sweep.
 
 ## Generated test signals
 

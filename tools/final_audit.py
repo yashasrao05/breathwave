@@ -7,7 +7,6 @@ import json
 from math import isclose
 from pathlib import Path
 import sys
-from tempfile import TemporaryDirectory
 
 import matplotlib
 
@@ -18,9 +17,9 @@ from scipy.signal import butter, sosfreqz
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from evaluation import RESULT_FIELDS, csv_text, experiment_manifest, load_frozen_config, run_experiment, summarize_experiment
+from evaluation import RESULT_FIELDS, csv_text, experiment_manifest, load_frozen_config, summarize_experiment
 from evaluation_view import original_comparison, snr_figure
-from synthetic import make_synthetic_wav
+from synthetic import run_synthetic_experiment
 
 
 FIXTURES = [
@@ -31,29 +30,6 @@ FLOAT_FIELDS = {
     "achieved_added_snr_db", "reference_bpm", "estimated_bpm", "absolute_error_bpm",
     "precision", "recall", "f1", "coverage", "mae_bpm", "paired_mae_bpm",
 }
-
-
-def generated_run(frozen, fixtures):
-    margin = frozen["dsp"]["edge_margin_s"]
-    with TemporaryDirectory(prefix="respiration-f5-") as folder:
-        recordings = []
-        for fixture in fixtures:
-            wav, _ = make_synthetic_wav(fixture["bpm"], fixture["duration_s"], double_burst=fixture["double_burst"])
-            path = Path(folder) / f"clip-{len(recordings) + 1}.wav"
-            path.write_bytes(wav)
-            end = fixture["duration_s"] - margin
-            window = end - margin
-            cycles = fixture["bpm"] * window / 60
-            if not cycles.is_integer():
-                raise ValueError("Audit fixtures need a whole number of known cycles in the analysis window.")
-            recordings.append({
-                "recording_id": fixture["recording_id"], "dataset_role": "development", "source_type": "synthetic",
-                "wav_path": path, "duration_s": fixture["duration_s"], "analysis_start_s": margin, "analysis_end_s": end,
-                "reference_method": "timed_count", "manual_complete_cycles": int(cycles),
-                "reference_window_duration_s": window, "event_labels_scorable": False,
-                "notes": "Known full-pattern cycles from generated modulation.",
-            })
-        return run_experiment(recordings, {}, frozen)
 
 
 def filter_response(config):
@@ -130,7 +106,7 @@ def main():
             raise ValueError("The saved run configuration differs from this checkout's frozen configuration.")
         frozen, fixtures = manifest["configuration"], manifest["fixtures"]
 
-    rows = generated_run(frozen, fixtures)
+    rows = run_synthetic_experiment(frozen, fixtures)
     summary = summarize_experiment(rows)
     tables = report_tables(rows, summary)
     if args.verify:
