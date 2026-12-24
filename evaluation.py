@@ -19,7 +19,7 @@ from dsp import AUDIO_CONFIG, analyze_audio, prepare_audio, read_wav
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-FROZEN_CONFIG = PROJECT_ROOT / "docs" / "final-evaluation-config.json"
+FROZEN_CONFIG = PROJECT_ROOT / "final-evaluation-config.json"
 RECORDINGS_CSV = PROJECT_ROOT / "data" / "recordings.csv"
 ANNOTATIONS_CSV = PROJECT_ROOT / "data" / "annotations.csv"
 RECORDING_FIELDS = (

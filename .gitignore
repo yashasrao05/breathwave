@@ -13,7 +13,6 @@ __pycache__/
 /data/midterm_engineering/**/*.wav
 
 # Local project and submission artifacts
-/docs/*
-!/docs/final-evaluation-config.json
+/docs/
 /output/
 /respiration-project-reference-pack.zip

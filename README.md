@@ -141,7 +141,7 @@ Add original WAVs and manual references using the [recording table](data/recordi
 .\.venv\Scripts\python.exe evaluation.py
 ```
 
-Both tables currently have headers only. Separate development takes from final evaluation takes and use a manual reference over the same central interval as the app. See the [frozen protocol and metric rules](docs/04_FINAL_EVALUATION_PLAN.md#f2-label-protocol) and [settings snapshot](docs/final-evaluation-config.json).
+Separate development takes from final evaluation takes and use a manual reference over the same central interval as the app. See the [frozen settings](final-evaluation-config.json).
 
 After adding the recordings, open **Evaluation**, choose the **Evaluation** recording set and the clips to include, then click **Run original and noise sweep**. You can download the per-trial CSV, summary CSV, SNR chart, and run settings. Added SNR is measured relative to the original audio, which can already contain noise. See the [evaluation workflow](docs/04_FINAL_EVALUATION_PLAN.md#run-and-save-the-study).
 
