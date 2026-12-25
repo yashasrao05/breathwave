@@ -145,6 +145,8 @@ Separate development takes from final evaluation takes and use a manual referenc
 
 For an online demo, open **Evaluation → Synthetic demo**, choose the 18 BPM single-burst or 12 BPM double-burst signal, and click **Run synthetic SNR sweep**. The app generates the input and compares both methods on the original signal and at five added-noise levels with three trials per level.
 
+See the [hosted demo walkthrough](DEMO.md) for the presentation steps and expected results. The [source code ZIP](Breathwave_Source_Code.zip) includes the same guide and blank real-recording manifests.
+
 To evaluate real data, open **Evaluation → Real recordings**, select the recording set and clips, then click **Run original and noise sweep**. For the local pilot, select **Development**. Both workflows provide a trial CSV, summary CSV, SNR chart, and run settings. Added SNR is measured relative to the original audio, which can already contain noise.
 
 ## Try the Synthetic tab
