@@ -537,7 +537,7 @@ def main():
         <header class="bw-header">
             <h1>Breathwave</h1>
             <p class="bw-subtitle">Contactless Respiration-Rate Estimation from Audio</p>
-            <p class="bw-caption">Interactive Digital Signal Processing (DSP) Application • Peak Detection &amp; Autocorrelation</p>
+            <p class="bw-caption">Peak Detection &amp; Autocorrelation</p>
         </header>
         """,
         unsafe_allow_html=True,
