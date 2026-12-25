@@ -11,8 +11,178 @@ import streamlit as st
 from scipy.signal import spectrogram
 
 from dsp import AUDIO_CONFIG, InsufficientSignalError, analyze_audio, prepare_audio, read_wav
-from evaluation_view import show_evaluation
+from evaluation_view import show_evaluation, style_figure
 from synthetic import CARRIER_HZ, SNR_RANGE_DB, SYNTHETIC_SEED, make_synthetic_wav
+
+
+APP_CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+.stApp {
+    --bw-page: #F8FAFC;
+    --bw-surface: #FFFFFF;
+    --bw-border: #E2E8F0;
+    --bw-text: #0F172A;
+    --bw-muted: #475569;
+    --bw-accent: #0F766E;
+    --bw-accent-hover: #115E59;
+    --bw-sans: Inter, system-ui, sans-serif;
+    --bw-mono: "JetBrains Mono", ui-monospace, monospace;
+    --bw-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.stApp .block-container {
+    max-width: 64rem;
+    padding: 4.25rem 2rem 4rem;
+    font-family: var(--bw-sans);
+}
+.stApp .block-container :is(h1, h2, h3, p, button, input) {
+    font-family: var(--bw-sans);
+}
+.stApp .block-container :is(h1, h2, h3) { color: var(--bw-text); }
+.stApp .bw-header {
+    padding: clamp(1.4rem, 4vw, 2.65rem);
+    border: 1px solid var(--bw-border);
+    border-radius: 12px;
+    background: linear-gradient(112deg, var(--bw-surface) 55%, #ECFDFB);
+    box-shadow: var(--bw-shadow);
+}
+.stApp .bw-header h1 {
+    margin: 0 0 0.55rem;
+    padding: 0;
+    font-size: clamp(2.45rem, 7vw, 4rem);
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: -0.06em;
+}
+.stApp .bw-header .bw-subtitle {
+    margin: 0 0 0.65rem;
+    color: var(--bw-text);
+    font-size: clamp(1rem, 3vw, 1.25rem);
+    font-weight: 600;
+}
+.stApp .bw-header .bw-caption {
+    margin: 0;
+    color: var(--bw-muted);
+    font-size: 0.83rem;
+    line-height: 1.55;
+}
+.stApp .block-container [role="tablist"] {
+    gap: clamp(0.35rem, 2vw, 1rem);
+    border-bottom: 1px solid var(--bw-border);
+}
+.stApp .block-container [role="tab"] {
+    padding: 0.65rem 0.65rem;
+    min-height: 2.65rem;
+    color: var(--bw-muted);
+    font-weight: 600;
+}
+.stApp .block-container [role="tab"][aria-selected="true"] { color: var(--bw-accent); }
+.stApp .block-container [data-baseweb="tab-highlight"] { background: var(--bw-accent); }
+.stApp .block-container [data-testid="stVerticalBlock"][class*="st-key-bw-card-"],
+.stApp .block-container [data-testid="stVerticalBlockBorderWrapper"]:has(
+    > [class*="st-key-bw-card-"], > div > [class*="st-key-bw-card-"]
+) {
+    background: var(--bw-surface);
+    border-color: var(--bw-border);
+    border-radius: 12px;
+    box-shadow: var(--bw-shadow);
+}
+.stApp .block-container [class*="st-key-bw-card-"] {
+    padding: clamp(0.8rem, 2vw, 1.25rem);
+}
+.stApp .block-container [class*="st-key-bw-card-"] h3 {
+    padding-top: 0;
+    padding-bottom: 0.2rem;
+    font-size: 1.18rem;
+    letter-spacing: -0.025em;
+}
+.stApp .block-container .st-key-bw-analyze-note :is([data-testid="stAlertContainer"], [data-baseweb="notification"]) {
+    background: #F0FDFA;
+    border: 1px solid #99F6E4;
+    border-radius: 8px;
+    color: #134E4A;
+}
+.stApp .block-container .st-key-bw-analyze-note [data-testid="stAlert"] p { color: #134E4A; }
+.stApp .block-container [data-testid="stCaptionContainer"] { color: var(--bw-muted); }
+.stApp .block-container [data-testid="stExpander"] details {
+    border: 1px solid var(--bw-border);
+    border-radius: 9px;
+    background: var(--bw-surface);
+}
+.stApp .block-container [data-testid="stExpander"] summary {
+    padding: 0.65rem 0.8rem;
+    color: var(--bw-text);
+}
+.stApp .block-container [data-testid="stExpander"] summary:hover { background: #F0FDFA; }
+.stApp .block-container [data-testid="stExpanderDetails"] { padding: 0.5rem 0.8rem 0.8rem; }
+.stApp .block-container button[kind="primary"] {
+    border-radius: 8px;
+    padding: 0.55rem 1.1rem;
+    font-weight: 600;
+}
+.stApp .block-container button[kind="primary"]:not(:disabled) {
+    background: var(--bw-accent);
+    border-color: var(--bw-accent);
+    color: white;
+}
+.stApp .block-container button[kind="primary"]:not(:disabled):hover {
+    background: var(--bw-accent-hover);
+    border-color: var(--bw-accent-hover);
+}
+.stApp .block-container :is([role="tab"], summary, button):focus-visible {
+    outline: 2px solid var(--bw-accent);
+    outline-offset: 3px;
+}
+.stApp .block-container [data-testid="stMetricValue"],
+.stApp .block-container .bw-timestamps {
+    font-family: var(--bw-mono);
+    font-variant-numeric: tabular-nums;
+}
+.stApp .block-container [class*="st-key-bw-card-rate-"] [data-testid="stMetric"] {
+    box-sizing: border-box;
+    min-height: 5.4rem;
+    padding: 0.7rem 0.85rem;
+    background: var(--bw-page);
+    border: 1px solid var(--bw-border);
+    border-radius: 9px;
+}
+.stApp .block-container [class*="st-key-bw-card-rate-"] [data-testid="stMetricLabel"] p {
+    color: var(--bw-muted);
+    font-weight: 600;
+}
+.stApp .block-container [class*="st-key-bw-card-rate-"] [data-testid="stMetricValue"] {
+    font-size: clamp(1.03rem, 3vw, 1.65rem);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+}
+.stApp .block-container [class*="st-key-bw-quality-"] [data-testid="stMetricValue"] {
+    display: inline-flex;
+    width: fit-content;
+    padding: 0.16rem 0.6rem;
+    border: 1px solid var(--bw-status);
+    border-radius: 999px;
+    background: var(--bw-status-bg);
+    color: var(--bw-status-text);
+    font-family: var(--bw-sans);
+    font-size: 0.9rem;
+    letter-spacing: normal;
+}
+.stApp [class*="st-key-bw-quality-"][class*="-high"] {
+    --bw-status: #059669; --bw-status-bg: #ECFDF5; --bw-status-text: #047857;
+}
+.stApp [class*="st-key-bw-quality-"][class*="-medium"] {
+    --bw-status: #D97706; --bw-status-bg: #FFFBEB; --bw-status-text: #92400E;
+}
+.stApp [class*="st-key-bw-quality-"][class*="-low"] {
+    --bw-status: #E11D48; --bw-status-bg: #FFF1F2; --bw-status-text: #BE123C;
+}
+@media (max-width: 640px) {
+    .stApp .block-container { padding: 3.3rem 1rem 2.5rem; }
+    .stApp .block-container [role="tab"] { padding-inline: 0.5rem; }
+}
+</style>
+"""
 
 
 def draw_waveform(axis, samples, sample_rate, title, color):
@@ -24,7 +194,6 @@ def draw_waveform(axis, samples, sample_rate, title, color):
     times = (starts + np.minimum(bin_size, len(samples) - starts) / 2) / sample_rate
     axis.fill_between(times, lower, upper, color=color, alpha=0.75)
     axis.set(title=title, ylabel="Amplitude (input units)", xlim=(0, len(samples) / sample_rate))
-    axis.grid(alpha=0.2)
 
 
 def show_signal_plots(recording, prepared, analysis, *, prefix=""):
@@ -70,6 +239,7 @@ def show_signal_plots(recording, prepared, analysis, *, prefix=""):
     for axis in axes:
         axis.axvspan(0, start, color="gray", alpha=0.12)
         axis.axvspan(end, duration, color="gray", alpha=0.12)
+    style_figure(figure, *axes)
     st.pyplot(figure)
     plt.close(figure)
 
@@ -85,6 +255,7 @@ def show_signal_plots(recording, prepared, analysis, *, prefix=""):
     axis.set(title="Input audio spectrum before band-pass (16 kHz mono)",
              xlabel="Time (s)", ylabel="Acoustic frequency (Hz)", xlim=(0, duration))
     figure.colorbar(image, ax=axis, label="PSD (dB re 1 unit²/Hz)")
+    style_figure(figure)
     st.pyplot(figure)
     plt.close(figure)
     st.caption("The spectrogram uses DC-removed, resampled audio before the analysis band-pass.")
@@ -93,20 +264,20 @@ def show_signal_plots(recording, prepared, analysis, *, prefix=""):
     figure, axes = plt.subplots(2, 1, figsize=(9, 4.8), sharex=True, layout="constrained")
     axes[0].plot(analysis["envelope_time_s"], analysis["rms"], color="#52667a", linewidth=1.2)
     axes[0].set(title="Short-time RMS of filtered audio", ylabel="RMS (input units)")
-    axes[1].plot(analysis["envelope_time_s"], analysis["rhythm"], color="#0f766e", linewidth=1.3)
+    axes[1].plot(analysis["envelope_time_s"], analysis["rhythm"], color="#0F766E", linewidth=1.3)
     axes[1].axhline(0, color="gray", linewidth=0.5)
     axes[1].set(title=f"Filtered envelope ({envelope_band})", xlabel="Time (s)", ylabel="Amplitude (input units)")
     peaks = analysis["peak_indices"]
     if len(peaks):
         for axis, values in zip(axes, (analysis["rms"], analysis["rhythm"])):
-            axis.scatter(analysis["peak_times_s"], values[peaks], color="#c2410c", s=24,
+            axis.scatter(analysis["peak_times_s"], values[peaks], color="#E11D48", s=24,
                          label="Candidate cycle", zorder=3)
         axes[1].legend(loc="upper right", fontsize=8)
     for axis in axes:
         axis.set_xlim(0, duration)
         axis.axvspan(0, start, color="gray", alpha=0.12)
         axis.axvspan(end, duration, color="gray", alpha=0.12)
-        axis.grid(alpha=0.2)
+    style_figure(figure, *axes)
     st.pyplot(figure)
     plt.close(figure)
     st.caption(
@@ -117,18 +288,22 @@ def show_signal_plots(recording, prepared, analysis, *, prefix=""):
 
 def show_rate_summary(analysis, *, prefix=""):
     """Compare the provisional rates and explain the quality rating."""
-    st.subheader(f"{prefix}Candidate breathing rate")
     peak_bpm, acf_bpm = analysis["peak_bpm"], analysis["acf_bpm"]
-    peak_column, acf_column, quality_column = st.columns(3)
-    peak_column.metric("Peak BPM (provisional)", "Unavailable" if peak_bpm is None else f"{peak_bpm:.1f}")
-    acf_column.metric("ACF BPM (provisional)", "Unavailable" if acf_bpm is None else f"{acf_bpm:.1f}")
-    quality_column.metric("Signal quality", analysis["quality_level"])
+    quality = analysis["quality_level"]
     difference = analysis["method_difference_bpm"]
-    count_column, duration_column, difference_column = st.columns(3)
-    count_column.metric("Candidate markers", analysis["candidate_count"])
-    duration_column.metric("Analyzed duration", f"{analysis['analysis_end_s'] - analysis['analysis_start_s']:.1f} s")
-    difference_column.metric("Rate difference", "Unavailable" if difference is None else f"{difference:.1f} BPM")
-    st.write(analysis["quality_reason"])
+    scope = "synthetic" if prefix else "analyze"
+    with st.container(border=True, key=f"bw-card-rate-{scope}"):
+        st.subheader(f"{prefix}Candidate breathing rate")
+        peak_column, acf_column, quality_column = st.columns(3)
+        peak_column.metric("Peak BPM (provisional)", "Unavailable" if peak_bpm is None else f"{peak_bpm:.1f}")
+        acf_column.metric("ACF BPM (provisional)", "Unavailable" if acf_bpm is None else f"{acf_bpm:.1f}")
+        with quality_column, st.container(key=f"bw-quality-{scope}-{quality.lower()}"):
+            st.metric("Signal quality", quality)
+        count_column, duration_column, difference_column = st.columns(3)
+        count_column.metric("Candidate markers", analysis["candidate_count"])
+        duration_column.metric("Analyzed duration", f"{analysis['analysis_end_s'] - analysis['analysis_start_s']:.1f} s")
+        difference_column.metric("Rate difference", "Unavailable" if difference is None else f"{difference:.1f} BPM")
+        st.write(analysis["quality_reason"])
     st.caption("Signal quality uses heuristic rules. Both methods can agree on the same harmonic and still miscount full breaths.")
     if peak_bpm is None:
         st.warning(f"Peak detection: {analysis['rate_reason']}")
@@ -151,7 +326,8 @@ def show_rate_summary(analysis, *, prefix=""):
             st.write(f"Median candidate interval: {np.median(analysis['intervals_s']):.3f} seconds")
             st.write(f"Interval coefficient of variation: {analysis['interval_cv']:.3f}")
         if analysis["candidate_count"]:
-            st.write("Candidate times (s): " + ", ".join(f"{time:.3f}" for time in analysis["peak_times_s"]))
+            times = ", ".join(f"{time:.3f}" for time in analysis["peak_times_s"])
+            st.markdown(f'Candidate times (s): <span class="bw-timestamps">{times}</span>', unsafe_allow_html=True)
 
 
 def show_autocorrelation(analysis, *, prefix=""):
@@ -169,41 +345,44 @@ def show_autocorrelation(analysis, *, prefix=""):
     axis.plot(lags, values, color="#0f766e", linewidth=1.5)
     lag = analysis["acf_lag_s"]
     if lag is not None:
-        axis.scatter(lag, analysis["acf_strength"], color="#c2410c", zorder=3, label=f"Selected lag: {lag:.2f} s")
+        axis.scatter(lag, analysis["acf_strength"], color="#E11D48", zorder=3, label=f"Selected lag: {lag:.2f} s")
     axis.set(xlabel="Lag (s)", ylabel="Normalized autocorrelation", xlim=(0, lags[-1]), ylim=(-1.05, 1.05))
-    axis.grid(alpha=0.2)
     axis.legend(loc="lower right", fontsize=8)
+    style_figure(figure, axis)
     st.pyplot(figure)
     plt.close(figure)
     st.caption("The ACF compares the central filtered envelope with shifted copies of itself. BPM is 60 divided by the selected lag in seconds.")
 
 
 def show_analysis():
-    st.write("Record or upload a breathing sample to begin.")
-    st.info("Compare provisional breathing rates from peak detection and autocorrelation. Check candidate markers against full breathing cycles.")
+    with st.container(border=True, key="bw-card-source"):
+        st.subheader("Audio source")
+        with st.container(key="bw-analyze-note"):
+            st.info("Record or upload 30–120 seconds of breathing audio. The two estimates are provisional. Check candidate markers against full breathing cycles.")
 
-    with st.expander("Recording tips and supported files"):
-        st.write(
-            "Use a quiet room and keep your microphone position steady. "
-            "Record 30 to 120 seconds of comfortable breathing; aim for about 60 seconds. "
-            "Avoid talking or touching the microphone during the recording."
-        )
-        st.write("Supported: mono or stereo WAV, at least 8000 Hz, up to 50 MB.")
+        input_method = st.radio("Audio source", ["Upload WAV", "Record audio"], horizontal=True,
+                                label_visibility="collapsed")
+        if input_method == "Upload WAV":
+            uploaded = st.file_uploader("Choose a breathing recording", type=["wav"], key="uploaded_audio")
+        else:
+            st.caption("Allow microphone access if your browser asks, then stop recording when finished.")
+            uploaded = st.audio_input("Record a breathing sample", key="recorded_audio")
 
-    input_method = st.radio("Audio source", ["Upload WAV", "Record audio"], horizontal=True)
-    if input_method == "Upload WAV":
-        uploaded = st.file_uploader("Choose a breathing recording", type=["wav"], key="uploaded_audio")
-    else:
-        st.caption("Allow microphone access if your browser asks, then stop recording when finished.")
-        uploaded = st.audio_input("Record a breathing sample", key="recorded_audio")
+        with st.expander("Recording tips and supported files"):
+            st.write(
+                "Use a quiet room and keep your microphone position steady. "
+                "Record 30 to 120 seconds of comfortable breathing; aim for about 60 seconds. "
+                "Avoid talking or touching the microphone during the recording."
+            )
+            st.write("Supported: mono or stereo WAV, at least 8000 Hz, up to 50 MB.")
 
-    with st.expander("Detection settings"):
-        prominence_fraction = st.slider(
-            "Peak prominence fraction", min_value=0.05, max_value=0.80,
-            value=AUDIO_CONFIG["peak_prominence_fraction"], step=0.05, key="prominence_fraction",
-            help="Fraction of the filtered envelope's 95th-to-5th percentile span. Larger values reject weaker peaks."
-        )
-        st.caption("Changing this setting clears the previous result. Click Analyze audio to run again.")
+        with st.expander("Detection settings"):
+            prominence_fraction = st.slider(
+                "Peak prominence fraction", min_value=0.05, max_value=0.80,
+                value=AUDIO_CONFIG["peak_prominence_fraction"], step=0.05, key="prominence_fraction",
+                help="Fraction of the filtered envelope's 95th-to-5th percentile span. Larger values reject weaker peaks."
+            )
+            st.caption("Changing this setting clears the previous result. Click Analyze audio to run again.")
 
     audio_bytes = uploaded.getvalue() if uploaded is not None else None
     token = (input_method, sha256(audio_bytes).hexdigest(), prominence_fraction) if audio_bytes else None
@@ -213,7 +392,7 @@ def show_analysis():
         st.session_state.pop("analysis", None)
 
     if uploaded is None:
-        st.button("Analyze audio", disabled=True)
+        st.button("Analyze audio", type="primary", disabled=True)
         st.caption("Your recording will appear here with playback and file details.")
         return
 
@@ -223,20 +402,21 @@ def show_analysis():
         st.session_state.pop("prepared_audio", None)
         st.session_state.pop("analysis", None)
         st.error(str(error))
-        st.button("Analyze audio", disabled=True)
+        st.button("Analyze audio", type="primary", disabled=True)
         return
 
-    st.subheader("Your recording")
-    st.caption(uploaded.name)
-    st.audio(audio_bytes, format="audio/wav")
-    st.download_button(
-        "Save original WAV", data=audio_bytes, file_name="breathing-recording.wav", mime="audio/wav"
-    )
-    st.caption("Save and rename each take before recording another one. This downloads the original, unprocessed audio.")
-    duration_column, rate_column, channel_column = st.columns(3)
-    duration_column.metric("Duration", f"{recording['duration_s']:.1f} s")
-    rate_column.metric("Sample rate", f"{recording['source_sample_rate']:,} Hz")
-    channel_column.metric("Channels", "Mono" if recording["channels"] == 1 else "Stereo")
+    with st.container(border=True, key="bw-card-recording"):
+        st.subheader("Your recording")
+        st.caption(uploaded.name)
+        st.audio(audio_bytes, format="audio/wav")
+        duration_column, rate_column, channel_column = st.columns(3)
+        duration_column.metric("Duration", f"{recording['duration_s']:.1f} s")
+        rate_column.metric("Sample rate", f"{recording['source_sample_rate']:,} Hz")
+        channel_column.metric("Channels", "Mono" if recording["channels"] == 1 else "Stereo")
+        st.download_button(
+            "Save original WAV", data=audio_bytes, file_name="breathing-recording.wav", mime="audio/wav"
+        )
+        st.caption("Save and rename each take before recording another one. This downloads the original, unprocessed audio.")
 
     if st.button("Analyze audio", type="primary"):
         st.session_state.pop("prepared_audio", None)
@@ -346,8 +526,22 @@ def show_synthetic():
 
 
 def main():
-    st.set_page_config(page_title="Respiration Rate Estimator", page_icon="🎙️", layout="centered")
-    st.title("Respiration Rate Estimator")
+    st.set_page_config(
+        page_title="Breathwave | Contactless Respiration-Rate Estimation",
+        page_icon="🫁",
+        layout="wide",
+    )
+    st.markdown(APP_CSS, unsafe_allow_html=True)
+    st.markdown(
+        """
+        <header class="bw-header">
+            <h1>Breathwave</h1>
+            <p class="bw-subtitle">Contactless Respiration-Rate Estimation from Audio</p>
+            <p class="bw-caption">Interactive Digital Signal Processing (DSP) Application • Peak Detection &amp; Autocorrelation</p>
+        </header>
+        """,
+        unsafe_allow_html=True,
+    )
     analysis_tab, evaluation_tab, synthetic_tab = st.tabs(["Analyze", "Evaluation", "Synthetic"])
     with analysis_tab:
         show_analysis()

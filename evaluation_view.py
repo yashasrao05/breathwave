@@ -42,13 +42,29 @@ def original_comparison(rows, reference_label="Manual BPM"):
     return list(clips.values())
 
 
+def style_figure(figure, *grid_axes):
+    """Match display and exported plots to the app's palette."""
+    figure.set_facecolor("#FFFFFF")
+    for axis in figure.axes:
+        axis.set_facecolor("#FFFFFF")
+        axis.spines[["top", "right"]].set_visible(False)
+        axis.spines[["bottom", "left"]].set_color("#E2E8F0")
+        axis.tick_params(colors="#475569")
+        axis.xaxis.label.set_color("#475569")
+        axis.yaxis.label.set_color("#475569")
+        axis.title.set_color("#0F172A")
+    for axis in grid_axes:
+        axis.set_axisbelow(True)
+        axis.grid(color="#E2E8F0", linewidth=0.7)
+
+
 def snr_figure(summary):
     """Separate original recordings from the numeric added-SNR axis."""
     noisy = [row for row in summary if row["condition"] == "added_white_noise"]
     figure, (error_axis, coverage_axis) = plt.subplots(2, 1, figsize=(8, 5.2), sharex=True, layout="constrained")
     errors = [row["mae_bpm"] for row in noisy if row["mae_bpm"] is not None]
-    styles = {"peak": {"color": "#0f766e", "marker": "o", "markerfacecolor": "none", "markersize": 8},
-              "acf": {"color": "#b45309", "marker": "x", "linestyle": "--", "markersize": 5}}
+    styles = {"peak": {"color": "#0F766E", "marker": "o", "markerfacecolor": "none", "markersize": 8},
+              "acf": {"color": "#E11D48", "marker": "x", "linestyle": "--", "markersize": 5}}
     for method, label in METHOD_LABELS.items():
         ordered = sorted((row for row in noisy if row["method"] == method), key=lambda row: row["target_added_snr_db"])
         snrs = [row["target_added_snr_db"] for row in ordered]
@@ -68,8 +84,7 @@ def snr_figure(summary):
     coverage_axis.set(xlabel="Added white-noise SNR (dB)", ylabel="Valid estimates (%)", ylim=(-5, 105),
                       xticks=sorted({row["target_added_snr_db"] for row in noisy}))
     coverage_axis.legend(loc="lower right", fontsize=8)
-    for axis in (error_axis, coverage_axis):
-        axis.grid(alpha=0.25)
+    style_figure(figure, error_axis, coverage_axis)
     return figure
 
 
